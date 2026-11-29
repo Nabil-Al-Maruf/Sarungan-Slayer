@@ -510,6 +510,7 @@ const localPeer = new LocalPeerManager({
     } else {
       state.shakeIntensity = 0;
     }
+    state.hitstopTimer = snap.status === 'playing' ? snap.hitstopTimer || 0 : 0;
     state.comboUlt = snap.comboUlt;
 
     if (snap.gameMode === 'brawl') {

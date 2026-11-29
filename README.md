@@ -4,7 +4,7 @@
 > *Zero Install • HTML5 Canvas 2D Engine (60 FPS) • Cross-Platform (Mobile, PC, Tablet, Smart TV) • Local Node.js + Socket.IO LAN Server & PeerJS P2P.*
 
 [![GitHub Pages](https://img.shields.io/badge/PLAY%20ONLINE-GitHub%20Pages-24292e?style=for-the-badge&logo=github)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
-[![Version](https://img.shields.io/badge/version-2.2.0%20HD%20Procedural%20Textures-orange?style=for-the-badge)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
+[![Version](https://img.shields.io/badge/version-2.2.1%20Brawl%20Hitstop%20%26%20HD%20Textures-orange?style=for-the-badge)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
 [![Tech Stack](https://img.shields.io/badge/tech-Node.js%20%7C%20Socket.IO%20%7C%20TypeScript%20%7C%20Canvas2D-blue?style=for-the-badge)](https://github.com/Nabil-Al-Maruf/Sarungan-Slayer)
 
 ---
@@ -128,6 +128,7 @@ Buka `http://localhost:3000` di Laptop, dan buka alamat IP LAN (misal `http://19
 
 ## 📝 Riwayat Versi Terbaru
 
+- **v2.2.1:** Menambahkan sistem **Hitstop ala Super Smash Bros di Mode Brawl** (jeda beku bertingkat untuk Jab, Up-Launcher, Finisher/Lethal Spark, Meteor Spike, Proyektil, Ultimate, Kendi Emas, & Ring-Out KO) lengkap dengan efek visual *Hitlag Shiver* + cincin kejut tumbukan dan sinkronisasi Mabar.
 - **v2.2.0:** Overhaul **Texture HD Prosedural & Pencahayaan** (`textures.ts` + `backgrounds.ts` + `characterRig.ts` + `renderer.ts`): rumput tropis mulus tanpa kotak catur, paving blok bata kampung, aspal berbintik halus, genteng tanah liat *wuwungan*, kolam teratai berbatu kali, *Pos Warkop* anyaman *gedek* + lampu hangat, gerobak beroda kayu, barikade Lv.1–4 bertekstur, *cel-shading* karakter & peti berpaku, plus cahaya atmosfer & kunang-kunang lembut di 60 FPS!
 - **v2.1.0:** **Overhaul Grafik, Animasi & Gerakan** (vignet atmosfer, detail lampu/reflektor peta, lengan ganda & ekspresi karakter, kombo 3-hit + micro-lunge, animasi lengan zombie + anti-numpuk *flocking* + *Boss telegraph ring*), **6 Serangan Jarak Jauh ("Pecut") Unik & Di-Buff Tiap Hero** (Pecut Kembar, Celurit Boomerang, Bakiak Stun, Kipas Tasbih + Heal, Mercon Cluster AoE, Piring Ricochet), serta **penghapusan Lompat 2× di Story & Survival** (tetap aktif di Brawl).
 - **v2.0.3:** Menambah **10 Buff Pemain Baru (total 16 Variasi Buff)** di mode Survival (*Lifesteal*, *Critical 2×*, *Jangkauan Kibas*, *Knockback*, *Armor -15% DMG*, *Regen Akhir Wave*, *DMG Proyektil*, *DMG Ulti*, *Perbaikan Barikade Instan*, dan *+1 Lompatan Udara*) agar kombinasi build tiap permainan jauh lebih beragam.

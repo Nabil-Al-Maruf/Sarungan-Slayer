@@ -908,6 +908,7 @@ function checkBrawlRingOut(
     state.soundQueue.push('ko');
     state.shakeTimer = 0.18;
     state.shakeIntensity = 2.8;
+    state.hitstopTimer = Math.max(state.hitstopTimer, player.brawlStocks <= 0 ? 0.16 : 0.075);
 
     // Spawn blast particles
     const blastX = Math.max(30, Math.min(930, player.x));
@@ -1299,7 +1300,7 @@ function executeHeroMelee(
         other.vy = Math.max(360, 290 * damagePercent);
         state.shakeTimer = 0.14;
         state.shakeIntensity = 2.6;
-        state.hitstopTimer = 0.06;
+        state.hitstopTimer = Math.max(state.hitstopTimer, 0.135);
         state.floatingTexts.push({
           x: other.x,
           y: other.y - 42,
@@ -1318,16 +1319,36 @@ function executeHeroMelee(
         other.vy = -upPower;
         state.shakeTimer = 0.08;
         state.shakeIntensity = 1.5;
-        state.hitstopTimer = 0.035;
+        state.hitstopTimer = Math.max(state.hitstopTimer, 0.068);
       } else if (isFinisher) {
-        // SMASH LAUNCH FINISHER: 45-degree upward launch trajectory!
+        // SMASH LAUNCH FINISHER: 45-degree upward launch trajectory + Lethal Kill-Spark Hitstop!
         other.isGrounded = false;
         const launchPower = (360 + hDef.knockbackMult * 90) * damagePercent * badaiKnockbackMult;
         other.vx = player.dirX * (launchPower * 0.82);
         other.vy = -launchPower * 0.68;
-        state.shakeTimer = 0.12;
-        state.shakeIntensity = 2.2;
-        state.hitstopTimer = 0.05;
+        const isHeavyKill = other.hp <= 0 || damagePercent >= 2.3;
+        state.shakeTimer = isHeavyKill ? 0.18 : 0.12;
+        state.shakeIntensity = isHeavyKill ? 3.0 : 2.2;
+        state.hitstopTimer = Math.max(state.hitstopTimer, isHeavyKill ? 0.155 : 0.105);
+        if (isHeavyKill) {
+          for (let sp = 0; sp < 10; sp++) {
+            const ang = (Math.PI * 2 * sp) / 10;
+            state.particles.push({
+              x: other.x,
+              y: other.y - 18,
+              z: 0,
+              vx: Math.cos(ang) * 290,
+              vy: Math.sin(ang) * 290,
+              vz: 0,
+              size: 4 + (sp % 3),
+              color: sp % 2 === 0 ? '#ef4444' : '#facc15',
+              alpha: 1,
+              life: 0.35,
+              maxLife: 0.35,
+              gravity: 0,
+            });
+          }
+        }
       } else {
         // Light stagger jab (keeps grounded opponent grounded for combo connection)
         if (other.isGrounded) {
@@ -1341,7 +1362,7 @@ function executeHeroMelee(
         }
         state.shakeTimer = 0.04;
         state.shakeIntensity = 0.8;
-        state.hitstopTimer = 0.02;
+        state.hitstopTimer = Math.max(state.hitstopTimer, 0.042);
       }
 
       state.soundQueue.push('hit');
@@ -1467,6 +1488,7 @@ function executeHeroUltTick(
       other.lastHitBy = player.id;
       other.lastHitTime = state.time;
       other.isGrounded = false;
+      state.hitstopTimer = Math.max(state.hitstopTimer, uType === 'gempa' || isExecute ? 0.055 : 0.032);
 
       const damageFactor = Math.min(2.2, Math.max(1, (other.maxHp - other.hp) / 22));
       const angOut = Math.atan2(other.y - player.y, other.x - player.x);
@@ -1578,6 +1600,8 @@ function updateBrawlProjectiles(state: GameState, dt: number): void {
         other.vy = -170 * kbBoost * damageFactor;
 
         state.soundQueue.push(pr.kind === 'mercon_bomb' ? 'crate_break' : 'hit');
+        const projHitstop = pr.kind === 'bakiak' || pr.kind === 'mercon_bomb' ? 0.088 : 0.036;
+        state.hitstopTimer = Math.max(state.hitstopTimer, projHitstop);
 
         // Piring Terbang ricochets to nearest other fighter!
         if (pr.kind === 'piring' && (pr.bouncesLeft ?? 0) > 0 && pr.pierceLeft > 1) {
@@ -1740,6 +1764,7 @@ function updateBrawlCratesAndPickups(state: GameState, dt: number): void {
 
           state.shakeTimer = 0.22;
           state.shakeIntensity = 2.5;
+          state.hitstopTimer = Math.max(state.hitstopTimer, 0.1);
 
           state.floatingTexts.push({
             x: killer.x,

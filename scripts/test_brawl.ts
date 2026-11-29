@@ -548,6 +548,98 @@ console.log('\n=== TEST 16: Hero & Elemental Procedural Audio Cues ===');
   testHeroAudio('bima', 'none', 'kibas');
 }
 
+console.log('\n=== TEST 17: Smash Brawl Hitstop (Jab, Finisher, Meteor Spike, Projectile & Decay) ===');
+{
+  const roster = [
+    { id: 'p1', name: 'Cak Bima', paletteIndex: 0, heroId: 'bima' as const, isBot: false },
+    { id: 'p2', name: 'Bang Bambang', paletteIndex: 2, heroId: 'bambang' as const, isBot: false },
+  ];
+  const state = createBrawlState(roster);
+  const p1 = state.players[0];
+  const p2 = state.players[1];
+  p1.x = 400;
+  p1.y = 390;
+  p2.x = 435;
+  p2.y = 390;
+  p2.invulnTimer = 0;
+  p2.isGrounded = true;
+
+  // 17A: Jab hit triggers crisp tactile hitstop & pauses world until decayed
+  const jab = createBlankInput();
+  jab.meleePressed = true;
+  stepBrawl(state, { p1: jab, p2: createBlankInput() }, 0.0167);
+  assert(
+    state.hitstopTimer >= 0.03 && state.hitstopTimer <= 0.05,
+    `Jab hitstop timer in expected snappy window (${state.hitstopTimer.toFixed(3)}s)`
+  );
+
+  const frozenTime = state.time;
+  stepBrawl(state, { p1: createBlankInput(), p2: createBlankInput() }, 0.0167);
+  assert(state.time === frozenTime, 'Hitstop freezes Brawl world clock during freeze frame');
+
+  // Clear hitstop (2 more frames)
+  stepBrawl(state, { p1: createBlankInput(), p2: createBlankInput() }, 0.0167);
+  stepBrawl(state, { p1: createBlankInput(), p2: createBlankInput() }, 0.0167);
+  assert(state.hitstopTimer === 0, 'Jab hitstop decayed cleanly to 0');
+
+  // 17B: 3rd-Hit Finisher & Heavy Lethal Finisher hitstop
+  p1.meleeCooldown = 0;
+  p1.meleeComboStep = 2;
+  p1.comboResetTimer = 0.5;
+  p2.x = 435;
+  p2.y = 390;
+  p2.invulnTimer = 0;
+  p2.hp = 15; // Low HP -> Heavy/Lethal kill-spark finisher!
+  stepBrawl(state, { p1: jab, p2: createBlankInput() }, 0.0167);
+  assert(
+    state.hitstopTimer >= 0.14,
+    `Lethal Smash Finisher triggers heavy Kill-Spark hitstop (${state.hitstopTimer.toFixed(3)}s)`
+  );
+
+  // 17C: Down-Air Meteor Spike hitstop
+  state.hitstopTimer = 0;
+  p1.meleeCooldown = 0;
+  p1.meleeComboStep = 0;
+  p1.x = 400;
+  p1.y = 280;
+  p1.isGrounded = false;
+  p2.x = 435;
+  p2.y = 280;
+  p2.hp = 100;
+  p2.invulnTimer = 0;
+  p2.isGrounded = false;
+  const spike = createBlankInput();
+  spike.down = true;
+  spike.meleePressed = true;
+  stepBrawl(state, { p1: spike, p2: createBlankInput() }, 0.0167);
+  assert(
+    state.hitstopTimer >= 0.12,
+    `Down-Air Meteor Spike triggers heavy spike hitstop (${state.hitstopTimer.toFixed(3)}s)`
+  );
+
+  // 17D: Heavy Projectile hitstop (Bang Bambang Bakiak)
+  state.hitstopTimer = 0;
+  p2.projCooldown = 0;
+  p2.hitFlashTimer = 0;
+  p2.x = 500;
+  p2.y = 390;
+  p2.vx = 0;
+  p2.vy = 0;
+  p2.dirX = -1;
+  p1.x = 465;
+  p1.y = 390;
+  p1.vx = 0;
+  p1.vy = 0;
+  p1.invulnTimer = 0;
+  const projInp = createBlankInput();
+  projInp.projPressed = true;
+  stepBrawl(state, { p1: createBlankInput(), p2: projInp }, 0.0167);
+  for (let f = 0; f < 3 && state.hitstopTimer === 0; f++) {
+    stepBrawl(state, { p1: createBlankInput(), p2: createBlankInput() }, 0.0167);
+  }
+  assert(state.hitstopTimer >= 0.06, `Heavy Bakiak projectile triggers hitstop (${state.hitstopTimer.toFixed(3)}s)`);
+}
+
 console.log(`\n=============================`);
 console.log(`TEST SUMMARY: ${passed} PASSED, ${failed} FAILED`);
 if (failed > 0) process.exit(1);

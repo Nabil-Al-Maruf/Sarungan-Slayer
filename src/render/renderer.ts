@@ -186,9 +186,44 @@ export function renderGame(
       case RenderType.ENEMY:
         drawEnemy(ctx, item.ref, state.time);
         break;
-      case RenderType.PLAYER:
-        drawPlayer(ctx, item.ref, state.time, item.ref.id === localPlayerId, isMonitor);
+      case RenderType.PLAYER: {
+        const isHitstopFrozen =
+          state.mode === 'brawl' && state.hitstopTimer > 0 && (item.ref.hitFlashTimer ?? 0) > 0;
+        if (isHitstopFrozen) {
+          const shiverX = Math.round(Math.sin(state.hitstopTimer * 360) * 4.5);
+          ctx.save();
+          ctx.translate(shiverX, 0);
+          drawPlayer(ctx, item.ref, state.time, item.ref.id === localPlayerId, isMonitor);
+          ctx.restore();
+
+          // Smash Impact Freeze Shock-Ring & Lethal Cross-Spark Flash
+          const ix = item.ref.x;
+          const iy = item.ref.y - 20;
+          const isHeavy = state.hitstopTimer >= 0.11;
+          ctx.save();
+          ctx.strokeStyle = isHeavy ? '#ef4444' : '#ffffff';
+          ctx.lineWidth = isHeavy ? 4.5 : 3;
+          ctx.beginPath();
+          ctx.arc(ix, iy, isHeavy ? 34 : 24, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = isHeavy ? 3.5 : 2.2;
+          for (let sp = 0; sp < 4; sp++) {
+            const ang = sp * (Math.PI * 0.5) + 0.4;
+            const rIn = isHeavy ? 14 : 10;
+            const rOut = isHeavy ? 44 : 30;
+            ctx.beginPath();
+            ctx.moveTo(ix + Math.cos(ang) * rIn, iy + Math.sin(ang) * rIn);
+            ctx.lineTo(ix + Math.cos(ang) * rOut, iy + Math.sin(ang) * rOut);
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else {
+          drawPlayer(ctx, item.ref, state.time, item.ref.id === localPlayerId, isMonitor);
+        }
         break;
+      }
     }
   }
 

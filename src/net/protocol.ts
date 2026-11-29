@@ -107,6 +107,7 @@ export interface CompactGameSnapshot {
   slashes?: Array<{ x: number; y: number; angle: number; color: string; stripeColor: string; life: number; maxLife: number; comboStep: number; heroId?: HeroId; slashStyle?: SlashStyle; element?: SlashElement; elementLevel?: number }>;
   sounds: SoundEvent[];
   shakeIntensity: number;
+  hitstopTimer?: number;
   comboUlt?: ComboUltState;
 }
 
@@ -309,6 +310,7 @@ export function packGameSnapshot(state: GameState, seq: number): CompactGameSnap
     slashes,
     sounds,
     shakeIntensity: state.shakeIntensity,
+    hitstopTimer: state.hitstopTimer > 0 ? Math.round(state.hitstopTimer * 1000) / 1000 : 0,
     comboUlt: state.comboUlt,
   };
 }
