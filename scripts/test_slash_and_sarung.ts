@@ -622,7 +622,82 @@ console.log('\n=== TEST 17: Hero Balance & Mat Clurit Glass-Cannon Assassin HP =
   survMod.applyPlayerBuff(s1, bPlayer, 'air_master');
   assert(bPlayer.lifestealOnHit === 2, 'lifesteal buff grants +2 HP on hit');
   assert(bPlayer.armorReduction === 0.15, 'armor_shell buff grants 15% damage reduction');
-  assert(bPlayer.bonusJumps === 1, 'air_master buff grants +1 bonus air jump');
+  assert(bPlayer.speedMult > 1 && bPlayer.cdMult < 1, 'air_master buff boosts speed and cooldown agility');
+}
+
+console.log('\n=== TEST 18: Single-Jump Story/Survival & 6 Unique Hero Projectiles ===');
+{
+  // 18A: Story & Survival enforce single jump (no double_jump mid-air!)
+  const storyState = createStoryState(1, 0, 'StoryJump', 'bima');
+  const sp = storyState.players[0];
+  const jumpInput = createBlankInput();
+  jumpInput.jumpPressed = true;
+  updatePlayer(storyState, sp, jumpInput, 0.016);
+  assert(sp.z > 0 && sp.jumpsRemaining === 0, 'Story ground jump succeeds & consumes single jump');
+  const vzAfter1 = sp.vz;
+  storyState.soundQueue.length = 0;
+  updatePlayer(storyState, sp, jumpInput, 0.016);
+  assert(
+    !storyState.soundQueue.includes('double_jump') && sp.vz <= vzAfter1,
+    'Story blocks mid-air double jump'
+  );
+
+  const survState = createSurvivalState(0, undefined, 'SurvJump', 'gus_dimas');
+  const gp = survState.players[0];
+  updatePlayer(survState, gp, jumpInput, 0.016);
+  assert(gp.z > 0 && gp.jumpsRemaining === 0, 'Survival enforces single jump even for Gus Dimas');
+
+  // 18B: All 6 heroes fire distinct ranged projectile kinds
+  const expectedKinds: Array<{ hero: HeroId; kind: string }> = [
+    { hero: 'bima', kind: 'slash' },
+    { hero: 'mat_clurit', kind: 'clurit' },
+    { hero: 'bambang', kind: 'bakiak' },
+    { hero: 'gus_dimas', kind: 'tasbih' },
+    { hero: 'pak_rt', kind: 'mercon_bomb' },
+    { hero: 'mbak_sri', kind: 'piring' },
+  ];
+  for (const row of expectedKinds) {
+    const st = createSandboxState(0, 'Tester', row.hero);
+    const shotIn = createBlankInput();
+    shotIn.projPressed = true;
+    updatePlayer(st, st.players[0], shotIn, 0.016);
+    assert(
+      st.projectiles.some((pr) => pr.kind === row.kind),
+      `${row.hero} fires unique projectile kind: ${row.kind}`
+    );
+  }
+
+  // 18C: Mat Clurit boomerang switches to returnPhase
+  const cluritSt = createSandboxState(1, 'Sakera', 'mat_clurit');
+  const shotIn = createBlankInput();
+  shotIn.projPressed = true;
+  updatePlayer(cluritSt, cluritSt.players[0], shotIn, 0.016);
+  for (let f = 0; f < 40; f++) {
+    resolveCombat(cluritSt, 0.016);
+  }
+  assert(
+    cluritSt.projectiles.some((pr) => pr.kind === 'clurit' && pr.returnPhase === true),
+    'Mat Clurit boomerang enters returnPhase mid-flight'
+  );
+
+  // 18D: Bang Bambang bakiak stuns & Pak RT mercon_bomb explodes AoE
+  const bambangSt = createSandboxState(2, 'Bambang', 'bambang');
+  bambangSt.enemies = [spawnEnemy(bambangSt, 'zombie_gendruwo', 350, bambangSt.players[0].y)];
+  updatePlayer(bambangSt, bambangSt.players[0], shotIn, 0.016);
+  for (let f = 0; f < 15; f++) {
+    resolveCombat(bambangSt, 0.016);
+  }
+  assert(bambangSt.enemies[0].stunTimer > 0.4, 'Bang Bambang bakiak stuns hit enemy');
+
+  const rtSt = createSandboxState(4, 'PakRT', 'pak_rt');
+  const ePrimary = spawnEnemy(rtSt, 'zombie_warga', 340, rtSt.players[0].y);
+  const eSplash = spawnEnemy(rtSt, 'zombie_warga', 370, rtSt.players[0].y + 30);
+  const splashBefore = eSplash.hp;
+  updatePlayer(rtSt, rtSt.players[0], shotIn, 0.016);
+  for (let f = 0; f < 25; f++) {
+    resolveCombat(rtSt, 0.016);
+  }
+  assert(ePrimary.hp < 70 && eSplash.hp < splashBefore, 'Pak RT mercon_bomb deals AoE splash damage');
 }
 
 console.log('\n=============================================');

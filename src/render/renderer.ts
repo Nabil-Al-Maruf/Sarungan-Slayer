@@ -34,6 +34,31 @@ interface PooledRenderItem {
   extra?: any;
 }
 
+let cachedVignetteCanvas: HTMLCanvasElement | null = null;
+function getOrBuildVignette(): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  if (cachedVignetteCanvas) return cachedVignetteCanvas;
+  const c = document.createElement('canvas');
+  c.width = VIRTUAL_WIDTH;
+  c.height = VIRTUAL_HEIGHT;
+  const vctx = c.getContext('2d');
+  if (!vctx) return null;
+  const grad = vctx.createRadialGradient(
+    VIRTUAL_WIDTH * 0.5,
+    VIRTUAL_HEIGHT * 0.5,
+    VIRTUAL_HEIGHT * 0.42,
+    VIRTUAL_WIDTH * 0.5,
+    VIRTUAL_HEIGHT * 0.5,
+    VIRTUAL_WIDTH * 0.65
+  );
+  grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  grad.addColorStop(1, 'rgba(9, 12, 20, 0.32)');
+  vctx.fillStyle = grad;
+  vctx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+  cachedVignetteCanvas = c;
+  return c;
+}
+
 const renderPool: PooledRenderItem[] = [];
 let poolCount = 0;
 
@@ -217,6 +242,12 @@ export function renderGame(
   }
 
   ctx.restore();
+
+  // Soft cinematic edge vignette (cached offscreen image = 1 fast drawImage)
+  const vig = getOrBuildVignette();
+  if (vig) {
+    ctx.drawImage(vig, 0, 0);
+  }
 
   // ===== SCREEN SPACE OVERLAYS =====
   if (state.goPromptTimer > 0 && Math.floor(state.time * 6) % 2 === 0) {
@@ -1366,19 +1397,160 @@ function drawProjectile(ctx: CanvasRenderingContext2D, proj: ProjectileState): v
     return;
   }
 
-  // Classic Crescent Wind Slash (Pecut)
-  ctx.fillStyle = 'rgba(56, 189, 248, 0.34)';
+  // 6 Distinct Hero Ranged Projectiles + Naga/Mercon Ult Projectiles
+  const spinAng = proj.spin || 0;
+
+  if (proj.kind === 'clurit') {
+    // Mat Clurit: Spinning Boomerang Sickle with electric blue slash ring
+    ctx.rotate(spinAng - proj.angle);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 18, 0, Math.PI * 1.45);
+    ctx.stroke();
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.strokeStyle = '#090c14';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(2, 0, 14, -Math.PI * 0.72, Math.PI * 0.55);
+    ctx.quadraticCurveTo(6, 0, 2, -13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(-10, 6, 8, 4.5);
+    ctx.strokeRect(-10, 6, 8, 4.5);
+    ctx.restore();
+    return;
+  }
+
+  if (proj.kind === 'bakiak') {
+    // Bang Bambang: Tumbling Heavy Teakwood Clog (Bakiak) + Shockwave
+    ctx.rotate(spinAng - proj.angle);
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.35)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#b45309';
+    ctx.strokeStyle = '#090c14';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(-15, -8, 30, 16, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Red strap + brass studs
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(-4, -9, 10, 18);
+    ctx.strokeRect(-4, -9, 10, 18);
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(-1, -5, 1.8, 0, Math.PI * 2);
+    ctx.arc(-1, 5, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  if (proj.kind === 'tasbih') {
+    // Gus Dimas: Radiant Emerald-Gold Sacred Tasbih Orb
+    ctx.fillStyle = 'rgba(52, 211, 153, 0.36)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 19, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.rotate(spinAng * 0.6 - proj.angle);
+    for (let b = 0; b < 6; b++) {
+      const a = (b * Math.PI * 2) / 6;
+      ctx.fillStyle = b % 2 === 0 ? '#fde047' : '#34d399';
+      ctx.strokeStyle = '#064e3b';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 10, Math.sin(a) * 10, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  if (proj.kind === 'mercon_bomb') {
+    // Pak RT Karbit: Tumbling Explosive Firecracker Bundle
+    ctx.rotate(spinAng - proj.angle);
+    ctx.fillStyle = '#dc2626';
+    ctx.strokeStyle = '#090c14';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(-11, -9, 22, 18, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-3, -9, 6, 18);
+
+    // Sizzling fuse spark
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(13, -5, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  if (proj.kind === 'piring') {
+    // Mbak Sri: Spinning Rose-Gold Ricochet Saucer Chakram
+    ctx.rotate(spinAng - proj.angle);
+    ctx.fillStyle = 'rgba(244, 114, 182, 0.38)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 20, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fdf2f8';
+    ctx.strokeStyle = '#be185d';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ec4899';
+    ctx.beginPath();
+    ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 4 spinning petal blades
+    ctx.strokeStyle = '#4ade80';
+    ctx.lineWidth = 2;
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 17, a, a + 0.55);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // Cak Bima: Classic Supersonic Crescent Wind Slash (Pecut Kilat)
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.38)';
   ctx.beginPath();
-  ctx.ellipse(-4, 0, 24, 22, 0, 0, Math.PI * 2);
+  ctx.ellipse(-4, 0, 25, 22, 0, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = '#38bdf8';
   ctx.strokeStyle = '#090c14';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(-6, -20);
-  ctx.quadraticCurveTo(22, 0, -6, 20);
-  ctx.quadraticCurveTo(8, 0, -6, -20);
+  ctx.moveTo(-6, -21);
+  ctx.quadraticCurveTo(24, 0, -6, 21);
+  ctx.quadraticCurveTo(9, 0, -6, -21);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
@@ -1386,7 +1558,7 @@ function drawProjectile(ctx: CanvasRenderingContext2D, proj: ProjectileState): v
   ctx.fillStyle = proj.color;
   ctx.beginPath();
   ctx.moveTo(-2, -13);
-  ctx.quadraticCurveTo(14, 0, -2, 13);
+  ctx.quadraticCurveTo(15, 0, -2, 13);
   ctx.quadraticCurveTo(4, 0, -2, -13);
   ctx.closePath();
   ctx.fill();

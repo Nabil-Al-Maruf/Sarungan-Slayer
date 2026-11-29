@@ -60,7 +60,7 @@ export function resolveCombat(state: GameState, dt: number): void {
           const ny = dy / d;
 
           // Perisai Kardus blocks frontal melee attacks!
-          let finalDmg = Math.round(MELEE_DAMAGE * player.dmgMult);
+          let finalDmg = Math.round(MELEE_DAMAGE * player.dmgMult * (player.meleeComboStep === 2 ? 1.22 : 1));
           if ((player.critChance || 0) > 0 && Math.random() < (player.critChance || 0)) {
             finalDmg = Math.round(finalDmg * 2);
             state.floatingTexts.push({
@@ -189,6 +189,7 @@ export function resolveCombat(state: GameState, dt: number): void {
           const evUltMult = waveEv === 'hyper_ult' ? 2.0 : waveEv === 'rush_hour' ? 1.35 : 1.0;
           const knockbackBase =
             (blocked ? 150 : MELEE_KNOCKBACK * (elem === 'badai' ? 1 + 0.25 * elemLevel : 1)) *
+            (player.meleeComboStep === 2 ? 1.25 : 1) *
             (player.knockbackBonusMult || 1);
           hitEnemy(
             state,
@@ -379,14 +380,60 @@ export function resolveCombat(state: GameState, dt: number): void {
     }
   }
 
-  // 3. Player Projectiles (Sabetan Angin Pecut — pierces up to 3 targets & bypasses cardboard shield)
+  // 3. Player Projectiles (6 Distinct Hero Ranged Attacks + Meriam Rockets + Naga Barong)
   for (let i = state.projectiles.length - 1; i >= 0; i--) {
     const proj = state.projectiles[i];
+    const isTower = proj.ownerId === 'tower';
+    const owner = isTower ? undefined : (state.players.find((p) => p.id === proj.ownerId) ?? state.players[0]);
+
     proj.life -= dt;
+    if (
+      proj.kind === 'clurit' ||
+      proj.kind === 'bakiak' ||
+      proj.kind === 'piring' ||
+      proj.kind === 'mercon_bomb' ||
+      proj.kind === 'tasbih'
+    ) {
+      proj.spin = (proj.spin || 0) + dt * 18;
+    }
+
+    // Mat Clurit: Boomerang Return Phase after midpoint!
+    if (proj.kind === 'clurit' && !proj.returnPhase && proj.life <= proj.maxLife * 0.52) {
+      proj.returnPhase = true;
+      proj.hitIds = [];
+    }
+    if (proj.kind === 'clurit' && proj.returnPhase && owner) {
+      const rx = owner.x - proj.x;
+      const ry = owner.y - proj.y;
+      const rd = Math.hypot(rx, ry) || 1;
+      if (rd < 26) {
+        state.projectiles.splice(i, 1);
+        continue;
+      }
+      const rSpd = 670;
+      proj.vx = (rx / rd) * rSpd;
+      proj.vy = (ry / rd) * rSpd;
+      proj.angle = Math.atan2(ry, rx);
+    }
+
     proj.x += proj.vx * dt;
     proj.y += proj.vy * dt;
 
-    if (Math.random() < 0.7) {
+    if (Math.random() < 0.72) {
+      const trailCol =
+        proj.kind === 'mercon' || proj.kind === 'mercon_bomb'
+          ? '#f97316'
+          : proj.kind === 'naga'
+            ? '#ef4444'
+            : proj.kind === 'clurit'
+              ? '#60a5fa'
+              : proj.kind === 'bakiak'
+                ? '#fbbf24'
+                : proj.kind === 'tasbih'
+                  ? '#34d399'
+                  : proj.kind === 'piring'
+                    ? '#f472b6'
+                    : '#bae6fd';
       state.particles.push({
         x: proj.x + (Math.random() - 0.5) * 14,
         y: proj.y + (Math.random() - 0.5) * 10,
@@ -394,17 +441,14 @@ export function resolveCombat(state: GameState, dt: number): void {
         vx: -proj.vx * 0.14,
         vy: -proj.vy * 0.14,
         vz: 10,
-        size: 3 + Math.random() * 3,
-        color: proj.kind === 'mercon' ? '#f97316' : proj.kind === 'naga' ? '#ef4444' : '#bae6fd',
+        size: 3 + Math.random() * 2.5,
+        color: trailCol,
         alpha: 0.75,
         life: 0.18,
         maxLife: 0.18,
         gravity: 0,
       });
     }
-
-    const isTower = proj.ownerId === 'tower';
-    const owner = isTower ? undefined : (state.players.find((p) => p.id === proj.ownerId) ?? state.players[0]);
 
     for (const enemy of state.enemies) {
       if (enemy.hp <= 0 || proj.hitIds.includes(enemy.id)) continue;
@@ -414,24 +458,32 @@ export function resolveCombat(state: GameState, dt: number): void {
         const speed = Math.hypot(proj.vx, proj.vy) || 1;
 
         let projDmg = proj.damage;
-        // Buto Ijo is exceptionally weak to Pecut whip attacks!
+        // Buto Ijo is weak to ranged attacks!
         if (enemy.kind === 'zombie_buto_ijo') {
           projDmg = Math.round(projDmg * 1.45);
-          state.floatingTexts.push({
-            x: enemy.x,
-            y: enemy.y - 48,
-            vy: -40,
-            text: 'LEMAH PECUT! ⚡',
-            color: '#38bdf8',
-            scale: 0.95,
-            life: 0.7,
-            maxLife: 0.7,
-          });
         }
 
-        // Naga Barong pushes and sweeps enemies forward with its flight trajectory!
-        const knockX = proj.kind === 'naga' ? (proj.vx / speed) * 380 : (proj.vx / speed) * 230;
-        const knockY = proj.kind === 'naga' ? (proj.vy / speed) * 380 : (proj.vy / speed) * 230;
+        // Bakiak crushes armored/heavy foes & stuns 0.85s!
+        if (proj.kind === 'bakiak') {
+          if (
+            enemy.isBoss ||
+            enemy.kind === 'perisai_kardus' ||
+            enemy.kind === 'zombie_gendruwo' ||
+            enemy.kind === 'zombie_buto_ijo'
+          ) {
+            projDmg = Math.round(projDmg * 1.5);
+          }
+          enemy.stunTimer = Math.max(enemy.stunTimer, 0.85);
+        } else if (proj.kind === 'clurit') {
+          enemy.stunTimer = Math.max(enemy.stunTimer, 0.35);
+        } else if (proj.kind === 'tasbih' && owner && !owner.knockedDown) {
+          owner.hp = Math.min(owner.maxHp, owner.hp + 3);
+        }
+
+        const kbMult =
+          proj.kind === 'naga' ? 380 : proj.kind === 'bakiak' ? 340 : proj.kind === 'tasbih' ? 310 : 230;
+        const knockX = (proj.vx / speed) * kbMult;
+        const knockY = (proj.vy / speed) * kbMult;
 
         const waveEv = state.survival?.waveEvent;
         const evUltMult = waveEv === 'hyper_ult' ? 2.0 : waveEv === 'rush_hour' ? 1.35 : 1.0;
@@ -446,6 +498,31 @@ export function resolveCombat(state: GameState, dt: number): void {
           false,
           isTower ? 'tower' : undefined
         );
+
+        // Mbak Sri: Piring Terbang auto-ricochets to nearest enemy!
+        if (proj.kind === 'piring' && (proj.bouncesLeft ?? 0) > 0 && proj.pierceLeft > 0) {
+          let nextTarget: EnemyState | null = null;
+          let bestDist = 230;
+          for (const cand of state.enemies) {
+            if (cand.hp <= 0 || proj.hitIds.includes(cand.id)) continue;
+            const cd = Math.hypot(cand.x - proj.x, cand.y - proj.y);
+            if (cd < bestDist) {
+              bestDist = cd;
+              nextTarget = cand;
+            }
+          }
+          if (nextTarget) {
+            const bx = nextTarget.x - proj.x;
+            const by = nextTarget.y - proj.y;
+            const bd = Math.hypot(bx, by) || 1;
+            const spd = Math.max(580, speed);
+            proj.vx = (bx / bd) * spd;
+            proj.vy = (by / bd) * spd;
+            proj.angle = Math.atan2(by, bx);
+            proj.bouncesLeft = (proj.bouncesLeft ?? 1) - 1;
+          }
+        }
+
         if (proj.pierceLeft <= 0) break;
       }
     }
@@ -467,36 +544,41 @@ export function resolveCombat(state: GameState, dt: number): void {
       proj.y > state.arenaHeight + 60;
 
     if (expired) {
-      if (proj.kind === 'mercon') {
+      if (proj.kind === 'mercon' || proj.kind === 'mercon_bomb') {
+        const isCluster = proj.kind === 'mercon_bomb';
+        const blastRadius = isCluster ? 88 : 85;
+        const blastDmg = isCluster ? Math.round(proj.damage * 0.95) : proj.damage;
         state.soundQueue.push('crate_break');
-        state.shakeTimer = Math.max(state.shakeTimer, 0.4);
-        state.shakeIntensity = Math.max(state.shakeIntensity, 9);
-        // Explosion fireball damage to all enemies within 85px
+        state.shakeTimer = Math.max(state.shakeTimer, isCluster ? 0.25 : 0.4);
+        state.shakeIntensity = Math.max(state.shakeIntensity, isCluster ? 6 : 9);
         for (const e of state.enemies) {
           if (e.hp <= 0) continue;
           const d = Math.hypot(e.x - proj.x, e.y - proj.y);
-          if (d <= 85 + e.radius) {
+          if (d <= blastRadius + e.radius) {
             const nx = d > 0.1 ? (e.x - proj.x) / d : 1;
             const ny = d > 0.1 ? (e.y - proj.y) / d : 0;
-            hitEnemy(state, e, owner, proj.damage, nx * 350, ny * 350, 20, false);
+            hitEnemy(state, e, owner, blastDmg, nx * 320, ny * 320, isCluster ? 8 : 20, false);
           }
         }
-        // Spawn lingering fire crater hazard (burns for 3.5s)
-        state.hazards.push({
-          id: state.nextEntityId++,
-          kind: 'fire_crater',
-          ownerId: proj.ownerId,
-          x: proj.x,
-          y: proj.y,
-          radius: 75,
-          delay: 0,
-          maxDelay: 0,
-          damage: Math.round(40 * (owner?.dmgMult ?? 1)),
-          detonated: true,
-          flashTimer: 3.5,
-        });
+        if (!isCluster) {
+          // Spawn lingering fire crater hazard for Meriam Bazooka Ult
+          state.hazards.push({
+            id: state.nextEntityId++,
+            kind: 'fire_crater',
+            ownerId: proj.ownerId,
+            x: proj.x,
+            y: proj.y,
+            radius: 75,
+            delay: 0,
+            maxDelay: 0,
+            damage: Math.round(40 * (owner?.dmgMult ?? 1)),
+            detonated: true,
+            flashTimer: 3.5,
+          });
+        }
         // Fiery explosion particles
-        for (let k = 0; k < 18; k++) {
+        const count = isCluster ? 14 : 18;
+        for (let k = 0; k < count; k++) {
           const a = Math.random() * Math.PI * 2;
           const spd = 70 + Math.random() * 180;
           state.particles.push({
@@ -506,11 +588,11 @@ export function resolveCombat(state: GameState, dt: number): void {
             vx: Math.cos(a) * spd,
             vy: Math.sin(a) * spd * 0.7,
             vz: 120 + Math.random() * 140,
-            size: 5 + Math.random() * 4,
+            size: 4.5 + Math.random() * 4,
             color: k % 2 === 0 ? '#f97316' : '#fef08a',
             alpha: 1,
-            life: 0.45,
-            maxLife: 0.45,
+            life: 0.42,
+            maxLife: 0.42,
             gravity: 550,
           });
         }

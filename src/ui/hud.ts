@@ -26,6 +26,7 @@ export class HudController {
   private vbtnUltEl = document.getElementById('vbtn-ult');
   private vbtnProjEl = document.getElementById('vbtn-proj');
   private vbtnProjCdEl = document.getElementById('vbtn-proj-cd');
+  private vbtnJumpSubEl = document.getElementById('vbtn-jump-sub');
 
   private lastModeTitle = '';
   private lastBadge = '';
@@ -229,13 +230,33 @@ export class HudController {
       this.ultTextEl.textContent = ultTxt;
     }
 
-    // Projectile Cooldown (2.5s * cdMult)
+    // Projectile Cooldown (2.1s * cdMult)
     const localHero = getHeroDef(player.heroId);
     if (this.lastProjName !== localHero.projName) {
       this.lastProjName = localHero.projName;
       if (this.pecutPillEl && this.pecutPillEl.firstElementChild) {
         this.pecutPillEl.firstElementChild.textContent = localHero.projName.toUpperCase();
       }
+      if (this.vbtnProjEl) {
+        const projTitleEl = this.vbtnProjEl.querySelector('.act-title');
+        if (projTitleEl) {
+          projTitleEl.textContent =
+            localHero.id === 'mat_clurit'
+              ? 'CLURIT'
+              : localHero.id === 'bambang'
+                ? 'BAKIAK'
+                : localHero.id === 'gus_dimas'
+                  ? 'TASBIH'
+                  : localHero.id === 'pak_rt'
+                    ? 'MERCON'
+                    : localHero.id === 'mbak_sri'
+                      ? 'PIRING'
+                      : 'PECUT';
+        }
+      }
+    }
+    if (this.vbtnJumpSubEl) {
+      this.vbtnJumpSubEl.textContent = state.mode === 'brawl' ? `${localHero.maxJumps}X` : 'LONCAT';
     }
 
     const cd = player.projCooldown;

@@ -224,7 +224,7 @@ export const BUFF_DEFS: Record<BuffId, BuffDef> = {
     id: 'air_master',
     icon: '🦅',
     title: 'Langkah Elang Kenjeran',
-    desc: '+1 Lompatan Udara ekstra & kecepatan gerak +8%',
+    desc: 'Kecepatan lari +16% & Cooldown Dash/Pecut 12% lebih gesit',
   },
 };
 
@@ -327,9 +327,8 @@ export function applyPlayerBuff(
       }
       break;
     case 'air_master':
-      player.bonusJumps = (player.bonusJumps || 0) + 1;
-      player.jumpsRemaining += 1;
-      player.speedMult = Math.round((player.speedMult + 0.08) * 100) / 100;
+      player.speedMult = Math.round((player.speedMult + 0.16) * 100) / 100;
+      player.cdMult = Math.max(0.35, Math.round(player.cdMult * 0.88 * 100) / 100);
       break;
   }
 

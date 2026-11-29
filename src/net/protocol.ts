@@ -100,7 +100,7 @@ export interface CompactGameSnapshot {
   barricades: Array<{ id: string; hp: number; maxHp: number }>;
   players: PlayerCompactRow[];
   enemies?: EnemyCompactRow[];
-  projectiles?: Array<{ x: number; y: number; angle?: number; kind: string; color: string; radius: number }>;
+  projectiles?: Array<{ x: number; y: number; angle?: number; spin?: number; kind: string; color: string; radius: number }>;
   crates?: Array<{ id: number; x: number; y: number; z?: number; hp: number; maxHp: number; style: 'wood' | 'cardboard' | 'gold_kendi'; bobPhase?: number }>;
   pickups?: Array<{ id: number; kind: string; x: number; y: number; z: number; bobPhase: number }>;
   hazards?: Array<{ id: number; kind: string; x: number; y: number; radius: number; delay: number; maxDelay: number; flashTimer: number; detonated: boolean }>;
@@ -217,6 +217,7 @@ export function packGameSnapshot(state: GameState, seq: number): CompactGameSnap
     x: Math.round(pr.x),
     y: Math.round(pr.y),
     angle: Math.round(pr.angle * 100) / 100,
+    spin: pr.spin ? Math.round(pr.spin * 100) / 100 : 0,
     kind: pr.kind || 'slash',
     color: pr.color,
     radius: pr.radius,

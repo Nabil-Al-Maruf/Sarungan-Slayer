@@ -225,12 +225,15 @@ export interface EnemyState {
 export interface ProjectileState {
   id: number;
   ownerId: string;
-  kind?: 'slash' | 'mercon' | 'naga';
+  kind?: 'slash' | 'clurit' | 'bakiak' | 'tasbih' | 'mercon_bomb' | 'piring' | 'mercon' | 'naga';
   x: number;
   y: number;
   vx: number;
   vy: number;
   angle: number;
+  spin?: number;
+  returnPhase?: boolean;
+  bouncesLeft?: number;
   radius: number;
   damage: number;
   pierceLeft: number;

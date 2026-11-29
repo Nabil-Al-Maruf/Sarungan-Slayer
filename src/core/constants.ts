@@ -33,13 +33,13 @@ export const MELEE_KNOCKBACK = 320;
 export const MELEE_ULT_GAIN = 12;
 
 // Combat — Sabetan Angin Pecut (8-Way Piercing Projectile)
-export const PROJ_COOLDOWN = 2.5;
+export const PROJ_COOLDOWN = 2.1;
 export const PROJ_SPEED = 560;
 export const PROJ_RADIUS = 20;
-export const PROJ_DAMAGE = 30;
+export const PROJ_DAMAGE = 38;
 export const PROJ_MAX_PIERCE = 3;
 export const PROJ_LIFETIME = 1.25;
-export const PROJ_ULT_GAIN = 8;
+export const PROJ_ULT_GAIN = 10;
 
 // Combat — Badai Sarung Suroboyo (360° Ultimate)
 export const ULT_MAX = 100;

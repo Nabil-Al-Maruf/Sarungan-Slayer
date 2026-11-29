@@ -78,7 +78,7 @@
         <!-- Landscape Hint Bar (Desktop only) -->
         <div id="desktop-hints" class="desktop-hints">
           <span><b>WASD/Panah</b> Gerak 8-Arah</span>
-          <span><b>Space</b> Lompat 2x</span>
+          <span><b>Space</b> Lompat</span>
           <span><b>Shift/L</b> Dash</span>
           <span><b>J/Z</b> Kibas</span>
           <span><b>K/X</b> Pecut</span>
@@ -525,7 +525,7 @@
                   </div>
                   <div class="credit-row">
                     <span class="credit-role">VERSI RILIS</span>
-                    <strong>v2.0.3 — 16 Variasi Buff Roguelite &amp; High-Difficulty Survival</strong>
+                    <strong>v2.1.0 — Overhaul Visual, 6 Pecut Unik Hero &amp; Lompat Tunggal</strong>
                   </div>
                 </div>
               </div>
@@ -544,6 +544,17 @@
               </div>
 
               <div class="subpanel-body">
+                <div class="changelog-entry">
+                  <div class="changelog-head">
+                    <span class="version-badge">v2.1.0</span>
+                    <strong>Overhaul Grafik &amp; Animasi, 6 Serangan Pecut Unik + Lompat Tunggal Story/Survival!</strong>
+                  </div>
+                  <ul class="changelog-list">
+                    <li><b>6 Proyektil Pecut Unik &amp; Di-Buff (Cooldown 2.1s, DMG 38):</b> 🧣 <b>Bima</b> (Pecut Kilat Kembar), 🗡️ <b>Mat Clurit</b> (Celurit Boomerang Berbalik), 🥊 <b>Bang Bambang</b> (Bakiak Penghancur Perisai + Stun), 🎋 <b>Gus Dimas</b> (3-Arah Kipas Tasbih + Heal), 🧨 <b>Pak RT</b> (Mercon Cluster AoE), &amp; 💃 <b>Mbak Sri</b> (Piring Terbang Memantul Otomatis!).</li>
+                    <li><b>Overhaul Visual, Animasi &amp; Gerak:</b> Vignet sinematik arena, detail lampu jalan/reflektor peta, lengan belakang dinamis &amp; kedipan/ekspresi karakter, animasi lengan zombie + <i>crowd separation</i> agar gerombolan menyebar alami, plus ring peringatan Boss.</li>
+                    <li><b>Lompat Tunggal di Story &amp; Survival:</b> Lompat 2× dihapus di Story/Survival (tetap aktif di Brawl 2D); buff <b>Langkah Elang</b> kini memberi +16% Speed &amp; -12% Cooldown.</li>
+                  </ul>
+                </div>
                 <div class="changelog-entry">
                   <div class="changelog-head">
                     <span class="version-badge">v2.0.3</span>
@@ -853,7 +864,7 @@
 
             <div class="title-bottom-credit scenic-footer-credit" id="menu-footer-credit">
               <span>© 2026 Nabil Al-Ma'ruf • Arek Sarungan Slayer</span>
-              <span>v2.0.3</span>
+              <span>v2.1.0</span>
             </div>
           </div>
 
@@ -862,7 +873,7 @@
             <button id="btn-open-heroes" class="dock-icon-btn dock-purple" title="Ensiklopedia 6 Hero &amp; Jurus Ulti">
               <span class="dock-emoji">🥋</span>
             </button>
-            <button id="btn-open-changelog" class="dock-icon-btn dock-red" title="Info Update v2.0.3">
+            <button id="btn-open-changelog" class="dock-icon-btn dock-red" title="Info Update v2.1.0">
               <span class="dock-emoji">📰</span>
             </button>
             <button id="btn-quick-survival" class="dock-icon-btn dock-gold" title="Survival Solo & Rekor Wave">
@@ -1421,7 +1432,7 @@
             </button>
             <button class="vbtn act-btn act-jump" data-action="jump">
               <span class="act-title">LOMPAT</span>
-              <span class="act-sub">2X</span>
+              <span class="act-sub" id="vbtn-jump-sub">LONCAT</span>
             </button>
             <button class="vbtn act-btn act-melee" data-action="melee">
               <span class="act-title">KIBAS</span>

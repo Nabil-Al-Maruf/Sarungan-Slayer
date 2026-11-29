@@ -1389,22 +1389,50 @@ function executeHeroProjectile(
   player.projCooldown = PROJ_COOLDOWN * hDef.cdMult;
   state.soundQueue.push('pecut');
 
-  const pSpeed = 460;
+  const kind = (hDef.projKind || 'slash') as ProjectileState['kind'];
+  const pSpeed =
+    kind === 'piring'
+      ? 560
+      : kind === 'clurit'
+        ? 530
+        : kind === 'slash'
+          ? 500
+          : kind === 'tasbih'
+            ? 470
+            : kind === 'mercon_bomb'
+              ? 440
+              : 420;
+  const radius = kind === 'bakiak' ? 18 : kind === 'tasbih' ? 14 : 16;
+  const damageMult =
+    kind === 'bakiak'
+      ? 1.28
+      : kind === 'mercon_bomb'
+        ? 1.12
+        : kind === 'clurit'
+          ? 0.88
+          : kind === 'piring'
+            ? 0.96
+            : 1.04;
+  const pierceLeft = kind === 'tasbih' || kind === 'clurit' || kind === 'piring' ? 3 : kind === 'mercon_bomb' ? 1 : 2;
+
   const proj: ProjectileState = {
     id: state.nextEntityId++,
     ownerId: player.id,
-    kind: 'slash',
+    kind,
     x: player.x + player.dirX * 30,
     y: player.y - 18,
     vx: player.dirX * pSpeed,
     vy: 0,
     angle: player.dirX > 0 ? 0 : Math.PI,
-    radius: 14,
-    damage: 24 * hDef.dmgMult,
-    pierceLeft: hDef.id === 'gus_dimas' ? 3 : 1,
+    spin: 0,
+    returnPhase: false,
+    bouncesLeft: kind === 'piring' ? 2 : 0,
+    radius,
+    damage: Math.round(25 * damageMult * hDef.dmgMult),
+    pierceLeft,
     hitIds: [],
-    life: 0.95,
-    maxLife: 0.95,
+    life: kind === 'clurit' ? 1.1 : 0.95,
+    maxLife: kind === 'clurit' ? 1.1 : 0.95,
     color: hDef.slashColor,
   };
 
@@ -1483,6 +1511,34 @@ function updateBrawlProjectiles(state: GameState, dt: number): void {
   for (let i = state.projectiles.length - 1; i >= 0; i--) {
     const pr = state.projectiles[i];
     pr.life -= dt;
+    if (
+      pr.kind === 'clurit' ||
+      pr.kind === 'bakiak' ||
+      pr.kind === 'piring' ||
+      pr.kind === 'mercon_bomb' ||
+      pr.kind === 'tasbih'
+    ) {
+      pr.spin = (pr.spin || 0) + dt * 18;
+    }
+
+    const owner = state.players.find((p) => p.id === pr.ownerId);
+    if (pr.kind === 'clurit' && !pr.returnPhase && pr.life <= pr.maxLife * 0.52) {
+      pr.returnPhase = true;
+      pr.hitIds = [];
+    }
+    if (pr.kind === 'clurit' && pr.returnPhase && owner) {
+      const rx = owner.x - pr.x;
+      const ry = owner.y - 18 - pr.y;
+      const rd = Math.hypot(rx, ry) || 1;
+      if (rd < 24) {
+        state.projectiles.splice(i, 1);
+        continue;
+      }
+      pr.vx = (rx / rd) * 560;
+      pr.vy = (ry / rd) * 560;
+      pr.angle = Math.atan2(ry, rx);
+    }
+
     pr.x += pr.vx * dt;
     pr.y += pr.vy * dt;
 
@@ -1507,17 +1563,41 @@ function updateBrawlProjectiles(state: GameState, dt: number): void {
         // Projectile hit player!
         pr.hitIds.push(other.id);
         other.hp = Math.max(0, other.hp - pr.damage);
-        other.hitFlashTimer = 0.16;
+        other.hitFlashTimer = pr.kind === 'bakiak' ? 0.24 : 0.16;
         other.lastHitBy = pr.ownerId;
         other.lastHitTime = state.time;
         other.isGrounded = false;
+        if (pr.kind === 'tasbih' && owner) {
+          owner.hp = Math.min(owner.maxHp, owner.hp + 3);
+        }
 
         const damageFactor = Math.max(1, (other.maxHp - other.hp) / 18);
-        const kbDir = pr.vx > 0 ? 1 : -1;
-        other.vx = kbDir * (260 * damageFactor);
-        other.vy = -170 * damageFactor;
+        const kbBoost = pr.kind === 'bakiak' ? 1.28 : 1.0;
+        const kbDir = pr.vx >= 0 ? 1 : -1;
+        other.vx = kbDir * (260 * kbBoost * damageFactor);
+        other.vy = -170 * kbBoost * damageFactor;
 
-        state.soundQueue.push('hit');
+        state.soundQueue.push(pr.kind === 'mercon_bomb' ? 'crate_break' : 'hit');
+
+        // Piring Terbang ricochets to nearest other fighter!
+        if (pr.kind === 'piring' && (pr.bouncesLeft ?? 0) > 0 && pr.pierceLeft > 1) {
+          const next = state.players.find(
+            (cand) =>
+              cand.id !== pr.ownerId &&
+              !pr.hitIds.includes(cand.id) &&
+              (cand.brawlStocks ?? 0) > 0 &&
+              Math.hypot(cand.x - pr.x, cand.y - 18 - pr.y) < 220
+          );
+          if (next) {
+            const bx = next.x - pr.x;
+            const by = next.y - 18 - pr.y;
+            const bd = Math.hypot(bx, by) || 1;
+            pr.vx = (bx / bd) * 560;
+            pr.vy = (by / bd) * 560;
+            pr.angle = Math.atan2(by, bx);
+            pr.bouncesLeft = (pr.bouncesLeft ?? 1) - 1;
+          }
+        }
 
         pr.pierceLeft--;
         if (pr.pierceLeft <= 0) {

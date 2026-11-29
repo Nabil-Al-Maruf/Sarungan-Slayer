@@ -113,9 +113,15 @@ export function updatePlayer(
   if (player.meleeTimer > 0) player.meleeTimer = Math.max(0, player.meleeTimer - dt);
   if (player.meleeCooldown > 0) player.meleeCooldown = Math.max(0, player.meleeCooldown - dt);
   if (player.projCooldown > 0) player.projCooldown = Math.max(0, player.projCooldown - dt);
+  if ((player.comboResetTimer ?? 0) > 0) {
+    player.comboResetTimer = Math.max(0, (player.comboResetTimer ?? 0) - dt);
+    if (player.comboResetTimer === 0) player.meleeComboStep = 0;
+  }
 
+  const hDefPlayer = getHeroDef(player.heroId);
+  const singleJumpOnly = state.mode === 'story' || state.mode === 'survival';
   if (player.z === 0) {
-    player.jumpsRemaining = 2;
+    player.jumpsRemaining = singleJumpOnly ? 1 : (hDefPlayer.maxJumps ?? 2) + (player.bonusJumps || 0);
   }
 
   // Support both 360° analog thumbstick vector and 8-way digital keys
@@ -518,24 +524,26 @@ export function updatePlayer(
     state.soundQueue.push('dash');
   }
 
-  // Ground X/Y velocity
+  // Ground X/Y velocity (Hero-scaled speed & dash feel + run dust)
   if (player.dashTimer > 0) {
     player.dashTimer = Math.max(0, player.dashTimer - dt);
-    player.vx = player.dashDirX * DASH_SPEED;
-    player.vy = player.dashDirY * DASH_SPEED;
+    const heroDash = hDefPlayer.dashSpeed ? (hDefPlayer.dashSpeed / 530) * DASH_SPEED : DASH_SPEED;
+    player.vx = player.dashDirX * heroDash;
+    player.vy = player.dashDirY * heroDash;
 
     if (Math.floor(state.time * 60) % 2 === 0) {
       player.afterimages.push({
         x: player.x,
         y: player.y,
         z: player.z,
-        alpha: 0.55,
+        alpha: 0.58,
         color: palette.sarung,
       });
     }
   } else {
     const ultSpeedMult = player.ultActiveTimer > 0 ? 1.15 : 1;
-    const effSpeed = MOVE_SPEED * player.speedMult * ultSpeedMult;
+    const heroSpeedScale = (hDefPlayer.moveSpeed || 215) / 215;
+    const effSpeed = MOVE_SPEED * heroSpeedScale * player.speedMult * ultSpeedMult;
     const targetVx = ix * effSpeed;
     const targetVy = iy * effSpeed;
 
@@ -550,28 +558,39 @@ export function updatePlayer(
       player.vx += (dvx / dist) * step;
       player.vy += (dvy / dist) * step;
     }
+
+    // Subtle ground run dust puff
+    if (player.z === 0 && Math.hypot(player.vx, player.vy) > 150 && Math.random() < dt * 7) {
+      spawnDust(state, player.x - player.dirX * 10, player.y, 1);
+    }
   }
 
-  // Z-Axis Hop & Double Jump
-  if (input.jumpPressed && player.jumpsRemaining > 0) {
+  // Z-Axis Hop (Single Jump in Story & Survival, Multi-Jump in Sandbox)
+  if (input.jumpPressed && player.jumpsRemaining > 0 && (!singleJumpOnly || player.z === 0)) {
     const isFirst = player.z === 0;
     player.vz = isFirst ? JUMP_VZ : DOUBLE_JUMP_VZ;
-    player.jumpsRemaining = isFirst ? 1 : player.jumpsRemaining - 1;
+    player.jumpsRemaining = singleJumpOnly ? 0 : Math.max(0, player.jumpsRemaining - 1);
     player.scaleX = 0.78;
     player.scaleY = 1.26;
     state.soundQueue.push(isFirst ? 'jump' : 'double_jump');
     spawnDust(state, player.x, player.y, 6);
   }
 
-  // Melee — Kibas Sarung
+  // Melee — Kibas Sarung (3-Hit Rhythm + Forward Micro-Lunge)
   if (input.meleePressed && player.meleeCooldown <= 0 && player.ultActiveTimer <= 0) {
     player.meleeTimer = MELEE_DURATION;
     player.meleeCooldown = MELEE_COOLDOWN * player.cdMult;
     player.meleeSwingId++;
-    player.meleeComboStep = (player.meleeComboStep + 1) % 2;
+    player.meleeComboStep = (player.meleeComboStep + 1) % 3;
+    player.comboResetTimer = 0.85;
+    const isFinisher = player.meleeComboStep === 2;
     player.meleeAngle = Math.atan2(player.dirY, player.dirX);
-    player.scaleX = 1.22;
-    player.scaleY = 0.84;
+    player.scaleX = isFinisher ? 1.3 : 1.22;
+    player.scaleY = isFinisher ? 0.78 : 0.84;
+    if (player.dashTimer <= 0) {
+      player.vx += player.dirX * (isFinisher ? 110 : 75);
+      player.vy += player.dirY * (isFinisher ? 110 : 75);
+    }
 
     const hDef = getHeroDef(player.heroId);
     const slashStyle = player.slashStyle || hDef.slashStyle || 'sarung_whip';
@@ -721,32 +740,163 @@ export function updatePlayer(
     }
   }
 
-  // Secondary — Sabetan Angin Pecut (Projectile)
+  // Secondary — 6 Distinct Hero Ranged Attacks (Pecut & Jurus Jarak Jauh)
   if (input.projPressed && player.projCooldown <= 0 && player.ultActiveTimer <= 0) {
+    const hDef = hDefPlayer;
     player.projCooldown = PROJ_COOLDOWN * player.cdMult;
-    player.scaleX = 1.24;
-    player.scaleY = 0.82;
+    player.scaleX = 1.26;
+    player.scaleY = 0.8;
     state.soundQueue.push('pecut');
 
     const angle = Math.atan2(player.dirY, player.dirX);
-    state.projectiles.push({
-      id: state.nextEntityId++,
-      ownerId: player.id,
-      x: player.x + player.dirX * 22,
-      y: player.y + player.dirY * 18,
-      vx: player.dirX * PROJ_SPEED,
-      vy: player.dirY * PROJ_SPEED,
-      angle,
-      radius: PROJ_RADIUS,
-      damage: Math.round(PROJ_DAMAGE * player.dmgMult * (player.projDmgMult || 1)),
-      pierceLeft: PROJ_MAX_PIERCE,
-      hitIds: [],
-      life: PROJ_LIFETIME,
-      maxLife: PROJ_LIFETIME,
-      color: palette.sarungStripe,
-    });
+    const baseDmg = PROJ_DAMAGE * player.dmgMult * (player.projDmgMult || 1);
+    const sx = player.x + player.dirX * 22;
+    const sy = player.y + player.dirY * 18;
 
-    for (let i = 0; i < 7; i++) {
+    if (hDef.id === 'mat_clurit') {
+      // Mat Clurit: Boomerang Celurit (tebas & berbalik arah kembali ke pemain)
+      state.projectiles.push({
+        id: state.nextEntityId++,
+        ownerId: player.id,
+        kind: 'clurit',
+        x: sx,
+        y: sy,
+        vx: player.dirX * 630,
+        vy: player.dirY * 630,
+        angle,
+        spin: 0,
+        returnPhase: false,
+        radius: 21,
+        damage: Math.round(baseDmg * 0.95),
+        pierceLeft: 6,
+        hitIds: [],
+        life: 1.15,
+        maxLife: 1.15,
+        color: '#38bdf8',
+      });
+    } else if (hDef.id === 'bambang') {
+      // Bang Bambang: Bakiak Kayu Penghancur Perisai (high damage + stun)
+      state.projectiles.push({
+        id: state.nextEntityId++,
+        ownerId: player.id,
+        kind: 'bakiak',
+        x: sx,
+        y: sy,
+        vx: player.dirX * 500,
+        vy: player.dirY * 500,
+        angle,
+        spin: 0,
+        radius: 24,
+        damage: Math.round(baseDmg * 1.55),
+        pierceLeft: 3,
+        hitIds: [],
+        life: 1.1,
+        maxLife: 1.1,
+        color: '#f59e0b',
+      });
+    } else if (hDef.id === 'gus_dimas') {
+      // Gus Dimas: 3-Arah Kipas Angin Tasbih (menembus + heal +3 HP tiap kena!)
+      for (const offset of [-0.18, 0, 0.18]) {
+        const a = angle + offset;
+        state.projectiles.push({
+          id: state.nextEntityId++,
+          ownerId: player.id,
+          kind: 'tasbih',
+          x: player.x + Math.cos(a) * 22,
+          y: player.y + Math.sin(a) * 18,
+          vx: Math.cos(a) * 560,
+          vy: Math.sin(a) * 560,
+          angle: a,
+          spin: 0,
+          radius: 17,
+          damage: Math.round(baseDmg * 0.82),
+          pierceLeft: 3,
+          hitIds: [],
+          life: 1.15,
+          maxLife: 1.15,
+          color: '#34d399',
+        });
+      }
+    } else if (hDef.id === 'pak_rt') {
+      // Pak RT Karbit: Mercon Banting Cluster (meledak AoE luas saat kena/ujung jarak)
+      state.projectiles.push({
+        id: state.nextEntityId++,
+        ownerId: player.id,
+        kind: 'mercon_bomb',
+        x: sx,
+        y: sy,
+        vx: player.dirX * 510,
+        vy: player.dirY * 510,
+        angle,
+        spin: 0,
+        radius: 19,
+        damage: Math.round(baseDmg * 1.25),
+        pierceLeft: 1,
+        hitIds: [],
+        life: 0.95,
+        maxLife: 0.95,
+        color: '#f97316',
+      });
+    } else if (hDef.id === 'mbak_sri') {
+      // Mbak Sri: Piring Terbang Chakram (memantul otomatis ke musuh terdekat!)
+      state.projectiles.push({
+        id: state.nextEntityId++,
+        ownerId: player.id,
+        kind: 'piring',
+        x: sx,
+        y: sy,
+        vx: player.dirX * 670,
+        vy: player.dirY * 670,
+        angle,
+        spin: 0,
+        bouncesLeft: 4,
+        radius: 19,
+        damage: Math.round(baseDmg * 1.05),
+        pierceLeft: 5,
+        hitIds: [],
+        life: 1.3,
+        maxLife: 1.3,
+        color: '#f472b6',
+      });
+    } else {
+      // Cak Bima: Pecut Kilat Kembar (gelombang sabit lebar + susulan kilat!)
+      state.projectiles.push({
+        id: state.nextEntityId++,
+        ownerId: player.id,
+        kind: 'slash',
+        x: sx,
+        y: sy,
+        vx: player.dirX * (PROJ_SPEED + 60),
+        vy: player.dirY * (PROJ_SPEED + 60),
+        angle,
+        radius: PROJ_RADIUS + 5,
+        damage: Math.round(baseDmg * 1.15),
+        pierceLeft: PROJ_MAX_PIERCE + 1,
+        hitIds: [],
+        life: PROJ_LIFETIME,
+        maxLife: PROJ_LIFETIME,
+        color: palette.sarungStripe,
+      });
+      state.projectiles.push({
+        id: state.nextEntityId++,
+        ownerId: player.id,
+        kind: 'slash',
+        x: sx - player.dirX * 14,
+        y: sy - player.dirY * 12,
+        vx: player.dirX * (PROJ_SPEED - 50),
+        vy: player.dirY * (PROJ_SPEED - 50),
+        angle,
+        radius: 16,
+        damage: Math.round(baseDmg * 0.55),
+        pierceLeft: PROJ_MAX_PIERCE,
+        hitIds: [],
+        life: PROJ_LIFETIME * 0.9,
+        maxLife: PROJ_LIFETIME * 0.9,
+        color: '#ffffff',
+      });
+    }
+
+    for (let i = 0; i < 8; i++) {
       state.particles.push({
         x: player.x + player.dirX * 18,
         y: player.y + player.dirY * 14,
@@ -754,8 +904,8 @@ export function updatePlayer(
         vx: player.dirX * (120 + Math.random() * 140) + (Math.random() - 0.5) * 60,
         vy: player.dirY * (120 + Math.random() * 140) + (Math.random() - 0.5) * 60,
         vz: (Math.random() - 0.5) * 40,
-        size: 4 + Math.random() * 3,
-        color: '#e0f2fe',
+        size: 3.5 + Math.random() * 3,
+        color: hDef.slashColor || '#e0f2fe',
         alpha: 0.9,
         life: 0.24,
         maxLife: 0.24,
@@ -767,7 +917,7 @@ export function updatePlayer(
   // Physics step
   const phys = stepTopDownPhysics(player, dt, state.obstacles, state.activeMinX, state.activeMaxX);
   if (phys.landed) {
-    player.jumpsRemaining = (getHeroDef(player.heroId).maxJumps ?? 2) + (player.bonusJumps || 0);
+    player.jumpsRemaining = singleJumpOnly ? 1 : (hDefPlayer.maxJumps ?? 2) + (player.bonusJumps || 0);
   }
   if (phys.landed && phys.impactVz > 160) {
     player.scaleX = 1.24;

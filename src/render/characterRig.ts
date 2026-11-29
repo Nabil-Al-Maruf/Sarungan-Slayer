@@ -45,10 +45,13 @@ export function drawPlayer(
 
   for (const ghost of player.afterimages) {
     ctx.save();
-    ctx.globalAlpha = ghost.alpha * 0.48;
+    ctx.globalAlpha = ghost.alpha * 0.45;
     ctx.fillStyle = ghost.color;
     ctx.beginPath();
-    ctx.ellipse(ghost.x, ghost.y - ghost.z - 22, 14, 20, 0, 0, Math.PI * 2);
+    ctx.ellipse(ghost.x, ghost.y - ghost.z - 20, 12, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(ghost.x, ghost.y - ghost.z - 40, 10, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -505,6 +508,14 @@ function drawTopDownArekRig(
   const isWalking = speed > 20 && player.z === 0;
   const legStep = isWalking ? Math.sin(player.animTime) * 4.5 : 0;
   const bob = isWalking ? Math.abs(Math.sin(player.animTime)) * -2.5 : Math.sin(player.animTime) * 1;
+  // Subtle velocity lean in facing direction for snappy motion feel
+  const leanAngle =
+    player.dashTimer > 0
+      ? 0.16
+      : isWalking
+        ? Math.min(0.09, speed / 3000)
+        : 0;
+  if (leanAngle !== 0) ctx.rotate(leanAngle);
 
   ctx.strokeStyle = '#090c14';
   ctx.lineWidth = 2.8;
@@ -513,6 +524,13 @@ function drawTopDownArekRig(
   const hDef = getHeroDef(player.heroId);
   const sarungStyle: SarungStyle =
     player.sarungStyle || (player.heroId ? hDef.sarungStyle : palette.sarungStyle || 'gulung_tempur');
+
+  // 0. Back / Off-hand swinging arm (drawn behind torso for full 2-arm depth!)
+  ctx.fillStyle = player.hitFlashTimer > 0 ? '#ffffff' : '#e0a97b';
+  ctx.beginPath();
+  ctx.arc(-12, -21 + bob - legStep * 0.65, 4.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
 
   // 1. Lower Body & Physical Sarung Silhouette (Shape, Cut, Pleats, Belts, Footwear)
   drawHeroSarungAndLowerBody(ctx, player, palette, sarungStyle, legStep, bob, time);
@@ -530,11 +548,54 @@ function drawTopDownArekRig(
 
   if (!facingUp) {
     const eyeShift = Math.abs(player.dirX) > 0.35 ? 3 : 0;
-    ctx.fillStyle = '#090c14';
-    ctx.beginPath();
-    ctx.arc(-4 + eyeShift, -39 + bob, 2.2, 0, Math.PI * 2);
-    ctx.arc(5 + eyeShift, -39 + bob, 2.2, 0, Math.PI * 2);
-    ctx.fill();
+    const isHit = player.hitFlashTimer > 0;
+    const isBlinking = !isHit && (time + player.paletteIndex * 0.7) % 3.8 < 0.11;
+    const isFierce = player.meleeTimer > 0 || player.ultActiveTimer > 0;
+
+    if (isHit) {
+      // Wince '><' eyes on impact
+      ctx.strokeStyle = '#090c14';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-6 + eyeShift, -41 + bob);
+      ctx.lineTo(-2 + eyeShift, -39 + bob);
+      ctx.lineTo(-6 + eyeShift, -37 + bob);
+      ctx.moveTo(7 + eyeShift, -41 + bob);
+      ctx.lineTo(3 + eyeShift, -39 + bob);
+      ctx.lineTo(7 + eyeShift, -37 + bob);
+      ctx.stroke();
+    } else if (isBlinking) {
+      ctx.strokeStyle = '#090c14';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-6 + eyeShift, -39 + bob);
+      ctx.lineTo(-2 + eyeShift, -39 + bob);
+      ctx.moveTo(3 + eyeShift, -39 + bob);
+      ctx.lineTo(7 + eyeShift, -39 + bob);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#090c14';
+      ctx.beginPath();
+      ctx.arc(-4 + eyeShift, -39 + bob, 2.2, 0, Math.PI * 2);
+      ctx.arc(5 + eyeShift, -39 + bob, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      // Subtle specular eye sparkle
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-4.6 + eyeShift, -40.2 + bob, 1.3, 1.3);
+      ctx.fillRect(4.4 + eyeShift, -40.2 + bob, 1.3, 1.3);
+      if (isFierce) {
+        ctx.strokeStyle = '#090c14';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-7 + eyeShift, -43 + bob);
+        ctx.lineTo(-2 + eyeShift, -41.5 + bob);
+        ctx.moveTo(8 + eyeShift, -43 + bob);
+        ctx.lineTo(3 + eyeShift, -41.5 + bob);
+        ctx.stroke();
+      }
+    }
+    ctx.strokeStyle = '#090c14';
+    ctx.lineWidth = 2.8;
   } else {
     ctx.fillStyle = '#1e293b';
     ctx.beginPath();
@@ -1463,8 +1524,17 @@ export function drawEnemy(ctx: CanvasRenderingContext2D, enemy: EnemyState, time
           ? 0.84
           : 1;
 
-  // Phase 2 glowing aura on Raja Sarung Baja Suramadu
-  if (enemy.isBoss && enemy.phase === 2) {
+  // Phase 2 glowing aura OR Boss Windup Telegraph Ring on ground
+  if (enemy.isBoss && enemy.aiState === 'windup') {
+    const pulse = 0.65 + Math.sin(time * 26) * 0.35;
+    ctx.save();
+    ctx.strokeStyle = `rgba(239, 68, 68, ${pulse})`;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.ellipse(enemy.x, enemy.y + 2, 54 * pulse + 10, 26 * pulse + 5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  } else if (enemy.isBoss && enemy.phase === 2) {
     ctx.save();
     ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
     ctx.beginPath();
@@ -1493,6 +1563,14 @@ export function drawEnemy(ctx: CanvasRenderingContext2D, enemy: EnemyState, time
   ctx.translate(enemy.x, enemy.y - enemy.z);
   const flipX = enemy.dirX < -0.15 ? -1 : 1;
   ctx.scale(flipX * enemy.scaleX * sizeScale, enemy.scaleY * sizeScale);
+  // Subtle shambling sway for undead & running enemies
+  const shambleTilt =
+    enemy.kind === 'zombie_pocong'
+      ? Math.sin(enemy.animTime) * 0.14
+      : enemy.kind.startsWith('zombie_')
+        ? Math.sin(enemy.animTime * 0.5) * 0.06
+        : 0;
+  if (shambleTilt !== 0) ctx.rotate(shambleTilt);
 
   ctx.strokeStyle = '#090c14';
   ctx.lineWidth = 2.6;
@@ -1887,6 +1965,20 @@ export function drawEnemy(ctx: CanvasRenderingContext2D, enemy: EnemyState, time
       }
     }
 
+    // Outstretched zombie arms / fists swaying with stride
+    const armReach = Math.sin(enemy.animTime) * 2.5;
+    if (isZombie) {
+      ctx.fillStyle = enemy.hitFlashTimer > 0 ? '#ffffff' : skinColor;
+      ctx.beginPath();
+      ctx.roundRect(7, -25 + hop + armReach * 0.4, 10, 4.5, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.roundRect(5, -19 + hop - armReach * 0.4, 9, 4.5, 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
     // Special held gear
     if (enemy.kind === 'perisai_kardus') {
       ctx.fillStyle = '#d6a574';
@@ -1905,19 +1997,25 @@ export function drawEnemy(ctx: CanvasRenderingContext2D, enemy: EnemyState, time
 
   ctx.restore();
 
-  // Regular Enemy HP Bar (Boss has dedicated screen-bottom HUD bar)
+  // Regular Enemy HP Bar (Sleek rounded pill with border)
   if (!enemy.isBoss) {
-    const barW = 34;
-    const barH = 5;
+    const barW = 36;
+    const barH = 5.5;
     const bx = enemy.x - barW * 0.5;
-    const by = enemy.y - enemy.z - 54;
+    const by = enemy.y - enemy.z - 55;
     const ratio = Math.max(0, enemy.hp / enemy.maxHp);
 
     ctx.save();
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
-    ctx.fillStyle = ratio > 0.4 ? '#22c55e' : '#ef4444';
-    ctx.fillRect(bx, by, barW * ratio, barH);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.beginPath();
+    ctx.roundRect(bx - 1.5, by - 1.5, barW + 3, barH + 3, 3);
+    ctx.fill();
+    ctx.fillStyle = ratio > 0.5 ? '#22c55e' : ratio > 0.25 ? '#f59e0b' : '#ef4444';
+    if (ratio > 0) {
+      ctx.beginPath();
+      ctx.roundRect(bx, by, Math.max(3, barW * ratio), barH, 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 }

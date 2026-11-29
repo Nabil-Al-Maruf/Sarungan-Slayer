@@ -162,15 +162,28 @@ function drawTambakGround(
     ctx.restore();
   }
 
-  // Paving block lines
+  // Paving block lines + subtle grass blades & village wildflowers
   ctx.save();
-  ctx.strokeStyle = 'rgba(120, 97, 72, 0.26)';
+  ctx.strokeStyle = 'rgba(120, 97, 72, 0.28)';
   ctx.lineWidth = 1.5;
   for (let x = Math.floor(cameraX / 36) * 36; x < endX; x += 36) {
     ctx.beginPath();
     ctx.moveTo(x, 284);
     ctx.lineTo(x, 402);
     ctx.stroke();
+  }
+  ctx.fillStyle = '#478234';
+  for (let x = 24; x < endX; x += 78) {
+    const gy = x % 156 === 0 ? 186 : 458;
+    ctx.fillRect(x, gy, 3, 7);
+    ctx.fillRect(x + 5, gy + 2, 3, 5);
+    if (x % 234 === 0) {
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(x + 12, gy + 3, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#478234';
+    }
   }
   ctx.restore();
 
@@ -233,12 +246,21 @@ function drawTunjunganGround(
     ctx.fillRect(x + 12, 328, 48, 8);
   }
 
-  // Crosswalk stripes every 960px
+  // Crosswalk stripes every 960px + warm heritage streetlamp light pools
   ctx.fillStyle = 'rgba(248, 250, 252, 0.72)';
   for (let seg = 0; seg < arenaWidth; seg += 960) {
     for (let y = 195; y < 465; y += 34) {
       ctx.fillRect(seg + 420, y, 56, 18);
     }
+  }
+  for (let lx = 140; lx < arenaWidth; lx += 320) {
+    const grad = ctx.createRadialGradient(lx, 175, 4, lx, 175, 78);
+    grad.addColorStop(0, 'rgba(253, 224, 71, 0.26)');
+    grad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(lx, 175, 78, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   // 3. North Heritage Colonial Buildings (Tunjungan / Siola / Hotel Majapahit style)
@@ -294,7 +316,7 @@ function drawSuramaduGround(
     ctx.fill();
   }
 
-  // Yellow & white highway lane markings
+  // Yellow & white highway lane markings + glowing cat's-eye reflectors
   ctx.fillStyle = '#facc15';
   ctx.fillRect(0, 308, arenaWidth, 5);
   ctx.fillRect(0, 318, arenaWidth, 5);
@@ -303,6 +325,10 @@ function drawSuramaduGround(
   for (let x = Math.floor(cameraX / 100) * 100; x < endX; x += 100) {
     ctx.fillRect(x + 14, 210, 44, 5);
     ctx.fillRect(x + 14, 412, 44, 5);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(x + 74, 211, 5, 3);
+    ctx.fillRect(x + 74, 413, 5, 3);
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.6)';
   }
 
   // 3. Iconic Suramadu Cable-Stayed Pylons & Cables (along north bridge edge)

@@ -4,7 +4,7 @@
 > *Zero Install • HTML5 Canvas 2D Engine (60 FPS) • Cross-Platform (Mobile, PC, Tablet, Smart TV) • Local Node.js + Socket.IO LAN Server & PeerJS P2P.*
 
 [![GitHub Pages](https://img.shields.io/badge/PLAY%20ONLINE-GitHub%20Pages-24292e?style=for-the-badge&logo=github)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
-[![Version](https://img.shields.io/badge/version-2.0.3%2016%20Buff%20Roguelite%20%26%20100%20Wave-orange?style=for-the-badge)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
+[![Version](https://img.shields.io/badge/version-2.1.0%20Visual%20Overhaul%20%26%206%20Pecut%20Unik-orange?style=for-the-badge)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
 [![Tech Stack](https://img.shields.io/badge/tech-Node.js%20%7C%20Socket.IO%20%7C%20TypeScript%20%7C%20Canvas2D-blue?style=for-the-badge)](https://github.com/Nabil-Al-Maruf/Sarungan-Slayer)
 
 ---
@@ -93,7 +93,7 @@ Setiap mode memiliki **BGM (musik latar) tersendiri**: **Menu Utama** (`menu_the
 | Tombol | Fungsi |
 |---|---|
 | `W`, `A`, `S`, `D` / `Panah` | Bergerak 8-Arah |
-| `Space` | Lompat (Double / Triple Jump) |
+| `Space` | Lompat (Multi-Jump khusus Smash Brawl) |
 | `S + Space` | Turun Tembus Platform (Brawl) |
 | `Shift` / `L` | Dash Ngeles Cepat |
 | `J` / `Z` | Serangan Melee / Kombo Hero |
@@ -128,6 +128,7 @@ Buka `http://localhost:3000` di Laptop, dan buka alamat IP LAN (misal `http://19
 
 ## 📝 Riwayat Versi Terbaru
 
+- **v2.1.0:** **Overhaul Grafik, Animasi & Gerakan** (vignet atmosfer, detail lampu/reflektor peta, lengan ganda & ekspresi karakter, kombo 3-hit + micro-lunge, animasi lengan zombie + anti-numpuk *flocking* + *Boss telegraph ring*), **6 Serangan Jarak Jauh ("Pecut") Unik & Di-Buff Tiap Hero** (Pecut Kembar, Celurit Boomerang, Bakiak Stun, Kipas Tasbih + Heal, Mercon Cluster AoE, Piring Ricochet), serta **penghapusan Lompat 2× di Story & Survival** (tetap aktif di Brawl).
 - **v2.0.3:** Menambah **10 Buff Pemain Baru (total 16 Variasi Buff)** di mode Survival (*Lifesteal*, *Critical 2×*, *Jangkauan Kibas*, *Knockback*, *Armor -15% DMG*, *Regen Akhir Wave*, *DMG Proyektil*, *DMG Ulti*, *Perbaikan Barikade Instan*, dan *+1 Lompatan Udara*) agar kombinasi build tiap permainan jauh lebih beragam.
 - **v2.0.2:** Penyeimbangan **High-Difficulty Survival**: zombie mendapat scaling damage, attack speed, HP Wave 10+, dan kecepatan kejaran; event **Malam Jumat Mistis** memperkuat zombie (+20% HP & +15% speed) dan **Badai Petir Suroboyo** menyambar adil kedua pihak; serta penyeimbangan Tower & bonus milestone.
 - **v2.0.1:** Penyeimbangan & nerf hero: **Mat Clurit (Petir • Assassin)** mempertahankan burst & kelincahannya dengan **Max HP dikurangi drastis (98 → 72)** (*glass-cannon*), disertai nerf ringan pada **Pak RT**, **Bang Bambang**, **Gus Dimas**, **Mbak Sri**, dan **Cak Bima** agar pertarungan lebih adil.

@@ -279,6 +279,8 @@ export function updateEnemies(state: GameState, dt: number): void {
           const dy = targetPlayer.y - enemy.y;
           const d = Math.hypot(dx, dy) || 1;
           damagePlayer(state, targetPlayer, dmg, dx / d, dy / d);
+          enemy.scaleX = 1.28;
+          enemy.scaleY = 0.76;
 
           // Tuyul steals a bit of Uang Receh on hit!
           if (enemy.kind === 'zombie_tuyul' && targetPlayer.coins > 0) {
@@ -300,11 +302,33 @@ export function updateEnemies(state: GameState, dt: number): void {
       }
     }
 
+    // Soft crowd separation so zombies fan out nicely around heroes & barricades
+    if (enemy.kind !== 'dummy' && state.enemies.length > 1) {
+      for (let j = i - 1; j >= 0; j--) {
+        const other = state.enemies[j];
+        if (other.hp <= 0) continue;
+        const sdx = enemy.x - other.x;
+        const sdy = enemy.y - other.y;
+        const minD = enemy.radius + other.radius + 6;
+        const distSq = sdx * sdx + sdy * sdy;
+        if (distSq > 0.01 && distSq < minD * minD) {
+          const dist = Math.sqrt(distSq);
+          const push = ((minD - dist) / minD) * 145 * dt;
+          const nx = sdx / dist;
+          const ny = sdy / dist;
+          enemy.vx += nx * push;
+          enemy.vy += ny * push;
+          other.vx -= nx * push;
+          other.vy -= ny * push;
+        }
+      }
+    }
+
     stepTopDownPhysics(enemy, dt, state.obstacles, state.activeMinX, state.activeMaxX);
-    enemy.scaleX += (1 - enemy.scaleX) * Math.min(1, dt * 14);
-    enemy.scaleY += (1 - enemy.scaleY) * Math.min(1, dt * 14);
+    enemy.scaleX += (1 - enemy.scaleX) * Math.min(1, dt * 12);
+    enemy.scaleY += (1 - enemy.scaleY) * Math.min(1, dt * 12);
     const spd = Math.hypot(enemy.vx, enemy.vy);
-    enemy.animTime += dt * (spd > 15 ? 11 : 3);
+    enemy.animTime += dt * (4 + spd * 0.085);
   }
 }
 
@@ -1303,6 +1327,14 @@ function updateZombieSurvivalAI(state: GameState, zombie: EnemyState, dt: number
         ? 1.15
         : 1.0;
   const waveMult = (1 + Math.min(0.7, (surv.wave - 1) * 0.024)) * eventSpeedMult;
-  zombie.vx += (zombie.dirX * speed * waveMult - zombie.vx) * Math.min(1, dt * 7);
-  zombie.vy += (zombie.dirY * speed * waveMult - zombie.vy) * Math.min(1, dt * 7);
+  // Agile runners weave laterally so enemy approach feels dynamic instead of robotic straight lines
+  let weaveX = 0;
+  let weaveY = 0;
+  if (zombie.kind === 'zombie_bocil' || zombie.kind === 'zombie_tuyul') {
+    const w = Math.sin(state.time * 5.8 + zombie.id * 1.7) * 0.36;
+    weaveX = -zombie.dirY * w;
+    weaveY = zombie.dirX * w;
+  }
+  zombie.vx += ((zombie.dirX + weaveX) * speed * waveMult - zombie.vx) * Math.min(1, dt * 7);
+  zombie.vy += ((zombie.dirY + weaveY) * speed * waveMult - zombie.vy) * Math.min(1, dt * 7);
 }

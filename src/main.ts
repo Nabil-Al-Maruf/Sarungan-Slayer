@@ -727,6 +727,7 @@ const localPeer = new LocalPeerManager({
         vx: 0,
         vy: 0,
         angle: pr.angle ?? 0,
+        spin: pr.spin ?? 0,
         radius: pr.radius,
         damage: 0,
         life: 0.5,
