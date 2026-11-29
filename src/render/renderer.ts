@@ -16,6 +16,7 @@ import { TOWER_TIER_NAME, WAVE_EVENT_INFO } from '../modes/survival';
 import { drawTopDownMapGround, drawTopDownObstacle } from './backgrounds';
 import { drawCrate, drawEnemy, drawPickup, drawPlayer } from './characterRig';
 import { drawComboUltArenaFinisher, drawComboUltCutIn } from './comboUltCutin';
+import { getAsphaltPattern, getRoofTilePattern, getWoodPlankPattern } from './textures';
 
 const enum RenderType {
   OBSTACLE = 1,
@@ -243,6 +244,9 @@ export function renderGame(
 
   ctx.restore();
 
+  // Soft atmospheric color wash & drifting ambient motes (theme-aware eye candy, zero GC)
+  drawAmbientAtmosphere(ctx, state);
+
   // Soft cinematic edge vignette (cached offscreen image = 1 fast drawImage)
   const vig = getOrBuildVignette();
   if (vig) {
@@ -271,11 +275,11 @@ export function renderGame(
     const ratio = Math.max(0, boss.hp / boss.maxHp);
 
     ctx.save();
-    ctx.fillStyle = 'rgba(9, 12, 20, 0.82)';
-    ctx.strokeStyle = '#090c14';
-    ctx.lineWidth = 3;
+    ctx.fillStyle = 'rgba(9, 12, 20, 0.88)';
+    ctx.strokeStyle = boss.phase === 2 ? '#38bdf8' : '#f59e0b';
+    ctx.lineWidth = 2.8;
     ctx.beginPath();
-    ctx.roundRect(bx - 12, by - 24, barW + 24, 48, 10);
+    ctx.roundRect(bx - 12, by - 24, barW + 24, 48, 12);
     ctx.fill();
     ctx.stroke();
 
@@ -283,16 +287,39 @@ export function renderGame(
     ctx.font = '900 12px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(
-      boss.phase === 2 ? `${boss.name} (FASE 2 AMUK)` : boss.name,
+      boss.phase === 2 ? `🔥 ${boss.name} (FASE 2 AMUK)` : `💀 ${boss.name}`,
       VIRTUAL_WIDTH * 0.5,
       by - 8
     );
 
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(bx, by, barW, barH);
-    ctx.fillStyle = boss.phase === 2 ? '#38bdf8' : '#ef4444';
-    ctx.fillRect(bx, by, barW * ratio, barH);
-    ctx.strokeRect(bx, by, barW, barH);
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.roundRect(bx, by, barW, barH, 6);
+    ctx.fill();
+
+    if (ratio > 0) {
+      const hpGrad = ctx.createLinearGradient(bx, by, bx + barW, by);
+      if (boss.phase === 2) {
+        hpGrad.addColorStop(0, '#0284c7');
+        hpGrad.addColorStop(1, '#67e8f9');
+      } else {
+        hpGrad.addColorStop(0, '#dc2626');
+        hpGrad.addColorStop(1, '#fb923c');
+      }
+      ctx.fillStyle = hpGrad;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, Math.max(8, barW * ratio), barH, 6);
+      ctx.fill();
+
+      // Glossy top specular strip
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.fillRect(bx + 3, by + 2, Math.max(0, barW * ratio - 6), 4);
+    }
+    ctx.strokeStyle = '#090c14';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, barW, barH, 6);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -570,11 +597,41 @@ function drawBarricade(ctx: CanvasRenderingContext2D, bar: BarricadeState): void
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = accentColor;
-  if (bar.w > bar.h) {
-    ctx.fillRect(bar.x + 4, bar.y - 2, bar.w - 8, 6);
-  } else {
-    ctx.fillRect(bar.x + 6, bar.y - 4, bar.w - 12, bar.h);
+  if (bar.hitFlashTimer <= 0) {
+    if (bar.level === 1) {
+      // Lv.1 Cardboard & nailed planks
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(bar.x + 4, bar.y - 2, bar.w - 8, 5);
+    } else if (bar.level === 2) {
+      // Lv.2 Lashed Bamboo stakes
+      ctx.fillStyle = '#eab308';
+      if (bar.w > bar.h) {
+        for (let bx = bar.x + 8; bx < bar.x + bar.w - 6; bx += 14) {
+          ctx.fillRect(bx, bar.y - 7, 5, bar.h + 6);
+        }
+      } else {
+        for (let by = bar.y; by < bar.y + bar.h - 4; by += 14) {
+          ctx.fillRect(bar.x + 3, by, bar.w - 6, 5);
+        }
+      }
+    } else if (bar.level === 3) {
+      // Lv.3 Riveted iron plate with yellow-black hazard trim
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(bar.x + 4, bar.y - 4, bar.w - 8, 5);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(bar.x + 8, bar.y - 4, 8, 5);
+      if (bar.w > 40) ctx.fillRect(bar.x + bar.w - 18, bar.y - 4, 8, 5);
+    } else {
+      // Lv.4 Dark Steel bunker with gleaming specular gold edge
+      ctx.fillStyle = accentColor;
+      if (bar.w > bar.h) {
+        ctx.fillRect(bar.x + 4, bar.y - 3, bar.w - 8, 5);
+      } else {
+        ctx.fillRect(bar.x + 6, bar.y - 4, bar.w - 12, bar.h);
+      }
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.fillRect(bar.x + 3, bar.y - 6, bar.w - 6, 2);
+    }
   }
 
   // Level 4 Barricade Thorns (Spikes along the outer edge)
@@ -1780,7 +1837,7 @@ function drawSmashArena(
       // Solid Ground Platforms
       ctx.save();
       if (theme === 'atap_warga') {
-        // Terracotta genteng clay brick rooftop
+        // Textured terracotta genteng clay brick rooftop
         ctx.fillStyle = '#1c1917';
         ctx.fillRect(plat.x, plat.y + plat.h, plat.w, 48);
 
@@ -1794,11 +1851,11 @@ function drawSmashArena(
         }
         ctx.stroke();
 
-        // Main clay roof deck
-        ctx.fillStyle = '#7c2d12';
+        // Main textured clay roof deck
+        ctx.fillStyle = getRoofTilePattern(ctx, '#9a3412', '#6c240c');
         ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
 
-        // Clay tile ridge pattern
+        // Sunlit clay ridge trim
         ctx.fillStyle = '#ea580c';
         ctx.fillRect(plat.x, plat.y, plat.w, 5);
 
@@ -1826,8 +1883,8 @@ function drawSmashArena(
         }
         ctx.stroke();
 
-        // Asphalt road surface
-        ctx.fillStyle = '#1e293b';
+        // Speckled dark asphalt road surface
+        ctx.fillStyle = getAsphaltPattern(ctx, true);
         ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
 
         // Yellow road divider dashed line
@@ -1883,8 +1940,8 @@ function drawSmashArena(
       const glow = Math.sin(time * 4 + plat.x) * 0.2 + 0.8;
 
       if (theme === 'atap_warga') {
-        // Wooden bamboo plank / hanging sarung clothesline
-        ctx.fillStyle = '#78350f';
+        // Textured bamboo plank / hanging sarung clothesline
+        ctx.fillStyle = getWoodPlankPattern(ctx);
         ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
 
         // Golden bamboo rings
@@ -1936,6 +1993,51 @@ function drawSmashArena(
       }
       ctx.restore();
     }
+  }
+
+  ctx.restore();
+}
+
+function drawAmbientAtmosphere(ctx: CanvasRenderingContext2D, state: GameState): void {
+  if (state.mode === 'brawl') return;
+  const theme = state.theme;
+  const t = state.time;
+  ctx.save();
+
+  // Warm sunbeams / dusk wash / cool harbor moonlight
+  if (theme === 'tambak') {
+    const sunGrad = ctx.createLinearGradient(0, 0, VIRTUAL_WIDTH * 0.55, VIRTUAL_HEIGHT * 0.75);
+    sunGrad.addColorStop(0, 'rgba(254, 240, 138, 0.10)');
+    sunGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+  } else if (theme === 'tunjungan') {
+    const duskGrad = ctx.createLinearGradient(VIRTUAL_WIDTH, 0, 0, VIRTUAL_HEIGHT);
+    duskGrad.addColorStop(0, 'rgba(251, 146, 60, 0.13)');
+    duskGrad.addColorStop(1, 'rgba(88, 28, 135, 0.06)');
+    ctx.fillStyle = duskGrad;
+    ctx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+  } else {
+    const nightGrad = ctx.createLinearGradient(0, 0, 0, VIRTUAL_HEIGHT);
+    nightGrad.addColorStop(0, 'rgba(56, 189, 248, 0.09)');
+    nightGrad.addColorStop(1, 'rgba(15, 23, 42, 0.12)');
+    ctx.fillStyle = nightGrad;
+    ctx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+  }
+
+  // 14 deterministic floating motes (pollen / sunset dust / night fireflies — 0 heap allocations)
+  const moteColor =
+    theme === 'tambak' ? '#fef08a' : theme === 'tunjungan' ? '#fdba74' : '#7dd3fc';
+  ctx.fillStyle = moteColor;
+  for (let i = 0; i < 14; i++) {
+    const speed = 12 + (i % 4) * 5;
+    const mx = ((i * 173 + t * speed) % (VIRTUAL_WIDTH + 40)) - 20;
+    const my = 70 + ((i * 89) % (VIRTUAL_HEIGHT - 120)) + Math.sin(t * 1.6 + i * 1.1) * 14;
+    const alpha = 0.18 + Math.abs(Math.sin(t * 1.9 + i * 0.8)) * 0.34;
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    ctx.arc(mx, my, i % 3 === 0 ? 2.4 : 1.6, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   ctx.restore();

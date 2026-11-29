@@ -418,6 +418,19 @@ export function drawPlayer(
     return;
   }
 
+  // Soft dual-layer grounded contact shadow under character
+  const pShadowScale = Math.max(0.55, 1 - player.z / 160);
+  ctx.save();
+  ctx.fillStyle = 'rgba(9, 12, 20, 0.16)';
+  ctx.beginPath();
+  ctx.ellipse(player.x, player.y + 3, 18 * pShadowScale, 8 * pShadowScale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(9, 12, 20, 0.34)';
+  ctx.beginPath();
+  ctx.ellipse(player.x, player.y + 2, 13 * pShadowScale, 5.5 * pShadowScale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
   if (player.invulnTimer > 0 && player.ultActiveTimer <= 0 && Math.floor(time * 20) % 2 === 0) {
     ctx.save();
     ctx.globalAlpha = 0.55;
@@ -545,6 +558,14 @@ function drawTopDownArekRig(
   ctx.arc(0, -40 + bob, 13, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+
+  // Cel-shaded warm forehead rim highlight
+  if (player.hitFlashTimer <= 0) {
+    ctx.fillStyle = 'rgba(255, 248, 232, 0.32)';
+    ctx.beginPath();
+    ctx.arc(-3.5, -44 + bob, 6.5, Math.PI * 0.9, Math.PI * 1.9);
+    ctx.fill();
+  }
 
   if (!facingUp) {
     const eyeShift = Math.abs(player.dirX) > 0.35 ? 3 : 0;
@@ -1543,15 +1564,27 @@ export function drawEnemy(ctx: CanvasRenderingContext2D, enemy: EnemyState, time
     ctx.restore();
   }
 
-  // Ground shadow
+  // Dual-layer soft ambient-occlusion ground shadow
   ctx.save();
+  ctx.fillStyle = 'rgba(9, 12, 20, 0.16)';
+  ctx.beginPath();
+  ctx.ellipse(
+    enemy.x,
+    enemy.y + 3,
+    18 * sizeScale * shadowScale,
+    8.5 * sizeScale * shadowScale,
+    0,
+    0,
+    Math.PI * 2
+  );
+  ctx.fill();
   ctx.fillStyle = 'rgba(9, 12, 20, 0.34)';
   ctx.beginPath();
   ctx.ellipse(
     enemy.x,
     enemy.y + 2,
-    14 * sizeScale * shadowScale,
-    6.5 * sizeScale * shadowScale,
+    13 * sizeScale * shadowScale,
+    6 * sizeScale * shadowScale,
     0,
     0,
     Math.PI * 2
@@ -2031,9 +2064,14 @@ export function drawCrate(ctx: CanvasRenderingContext2D, crate: CrateState): voi
   const sy = crate.y - crate.z - CRATE_SIZE + 8;
 
   ctx.save();
-  ctx.fillStyle = 'rgba(9, 12, 20, 0.3)';
+  // Dual-layer soft crate ground shadow
+  ctx.fillStyle = 'rgba(9, 12, 20, 0.16)';
   ctx.beginPath();
-  ctx.ellipse(crate.x, crate.y + 4, 21, 9, 0, 0, Math.PI * 2);
+  ctx.ellipse(crate.x, crate.y + 5, 25, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(9, 12, 20, 0.32)';
+  ctx.beginPath();
+  ctx.ellipse(crate.x, crate.y + 4, 20, 8.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.strokeStyle = '#090c14';
@@ -2048,20 +2086,52 @@ export function drawCrate(ctx: CanvasRenderingContext2D, crate: CrateState): voi
   ctx.fillRect(sx, sy, CRATE_SIZE, 14);
   ctx.strokeRect(sx, sy, CRATE_SIZE, 14);
 
+  // Specular top bevel
+  if (crate.hitFlashTimer <= 0) {
+    ctx.fillStyle = 'rgba(255, 248, 225, 0.25)';
+    ctx.fillRect(sx + 2, sy + 2, CRATE_SIZE - 4, 3);
+  }
+
   ctx.fillStyle = frontColor;
   ctx.fillRect(sx, sy + 14, CRATE_SIZE, CRATE_SIZE - 14);
   ctx.strokeRect(sx, sy + 14, CRATE_SIZE, CRATE_SIZE - 14);
 
   if (crate.style === 'wood') {
+    // Timber planks + cross brace + corner rivets
     ctx.strokeStyle = '#78350f';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(sx + 5, sy + 18);
     ctx.lineTo(sx + CRATE_SIZE - 5, sy + CRATE_SIZE - 4);
+    ctx.moveTo(sx + 2, sy + 24);
+    ctx.lineTo(sx + CRATE_SIZE - 2, sy + 24);
     ctx.stroke();
+
+    ctx.fillStyle = '#cbd5e1';
+    for (const [rx, ry] of [
+      [sx + 4, sy + 17],
+      [sx + CRATE_SIZE - 4, sy + 17],
+      [sx + 4, sy + CRATE_SIZE - 4],
+      [sx + CRATE_SIZE - 4, sy + CRATE_SIZE - 4],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(rx, ry, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else {
+    // Cardboard packing tape & corrugated creases
     ctx.fillStyle = '#fde68a';
     ctx.fillRect(sx + half - 4, sy + 1, 8, CRATE_SIZE - 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.fillRect(sx + half - 2, sy + 2, 2, CRATE_SIZE - 4);
+    ctx.strokeStyle = 'rgba(120, 82, 42, 0.35)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(sx + 3, sy + 21);
+    ctx.lineTo(sx + half - 6, sy + 21);
+    ctx.moveTo(sx + half + 6, sy + 28);
+    ctx.lineTo(sx + CRATE_SIZE - 3, sy + 28);
+    ctx.stroke();
   }
 
   ctx.restore();
@@ -2198,6 +2268,10 @@ export function drawPickup(ctx: CanvasRenderingContext2D, item: PickupState): vo
     ctx.fill();
     ctx.stroke();
 
+    // Glossy glass reflection strip
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
+    ctx.fillRect(cx - 7, cy - 8, 3, 15);
+
     ctx.fillStyle = '#e0f2fe';
     ctx.fillRect(cx - 5, cy - 6, 4.5, 4.5);
     ctx.fillRect(cx + 1, cy - 4, 4.5, 4.5);
@@ -2209,12 +2283,31 @@ export function drawPickup(ctx: CanvasRenderingContext2D, item: PickupState): vo
     ctx.lineTo(cx + 8, cy - 18);
     ctx.stroke();
   } else {
+    // Porcelain saucer under Kopi Giras cup
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 8, 12, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
     ctx.fillStyle = '#f8fafc';
     ctx.beginPath();
     ctx.roundRect(cx - 9, cy - 8, 18, 16, [2, 2, 6, 6]);
     ctx.fill();
     ctx.stroke();
 
+    // Warm rising aroma steam curl
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(cx - 3, cy - 11);
+    ctx.quadraticCurveTo(cx - 6, cy - 16, cx - 2, cy - 20);
+    ctx.moveTo(cx + 3, cy - 11);
+    ctx.quadraticCurveTo(cx + 6, cy - 16, cx + 2, cy - 20);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#090c14';
+    ctx.lineWidth = 2.5;
     ctx.fillStyle = '#451a03';
     ctx.fillRect(cx - 7, cy - 6, 14, 4.5);
 

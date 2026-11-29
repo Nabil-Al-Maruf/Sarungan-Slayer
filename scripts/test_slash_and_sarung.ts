@@ -700,6 +700,106 @@ console.log('\n=== TEST 18: Single-Jump Story/Survival & 6 Unique Hero Projectil
   assert(ePrimary.hp < 70 && eSplash.hp < splashBefore, 'Pak RT mercon_bomb deals AoE splash damage');
 }
 
+console.log('\n=== TEST 19: Procedural Texture Fallbacks & Full Render Smoke Test ===');
+{
+  const texMod = await import('../src/render/textures');
+  const { renderGame } = await import('../src/render/renderer');
+
+  const noop = () => {};
+  const gradStub = () => ({ addColorStop: noop });
+  const mockCtx = {
+    fillStyle: '#000',
+    strokeStyle: '#000',
+    lineWidth: 1,
+    lineCap: 'butt',
+    lineJoin: 'miter',
+    globalAlpha: 1,
+    font: '10px sans-serif',
+    textAlign: 'left',
+    save: noop,
+    restore: noop,
+    clearRect: noop,
+    translate: noop,
+    scale: noop,
+    rotate: noop,
+    beginPath: noop,
+    closePath: noop,
+    moveTo: noop,
+    lineTo: noop,
+    quadraticCurveTo: noop,
+    arc: noop,
+    ellipse: noop,
+    rect: noop,
+    roundRect: noop,
+    fill: noop,
+    stroke: noop,
+    fillRect: noop,
+    strokeRect: noop,
+    fillText: noop,
+    strokeText: noop,
+    setLineDash: noop,
+    drawImage: noop,
+    createLinearGradient: gradStub,
+    createRadialGradient: gradStub,
+    createPattern: () => null,
+  } as unknown as CanvasRenderingContext2D;
+
+  // Texture helpers safely fall back to color strings when headless
+  assert(typeof texMod.getGrassPattern(mockCtx) === 'string', 'getGrassPattern returns fallback string cleanly');
+  assert(typeof texMod.getPavingPattern(mockCtx) === 'string', 'getPavingPattern returns fallback string cleanly');
+  assert(typeof texMod.getAsphaltPattern(mockCtx, true) === 'string', 'getAsphaltPattern returns fallback string cleanly');
+  assert(typeof texMod.getRoofTilePattern(mockCtx, '#9a3412', '#6c240c') === 'string', 'getRoofTilePattern returns fallback string cleanly');
+
+  // Smoke-test renderGame across all 4 top-down map themes and 3 Brawl stage themes
+  const topThemes = ['tambak', 'tunjungan', 'suramadu', 'perempatan'] as const;
+  for (const theme of topThemes) {
+    const st = createSurvivalState(0, undefined, 'Tester', 'bima');
+    st.theme = theme;
+    st.crates.push({
+      id: 901,
+      x: 320,
+      y: 330,
+      z: 0,
+      vz: 0,
+      radius: 18,
+      hp: 30,
+      maxHp: 30,
+      hitFlashTimer: 0,
+      lastHitSwingId: 0,
+      style: 'wood',
+    });
+    st.pickups.push({
+      id: 902,
+      kind: 'kopi_giras',
+      x: 360,
+      y: 340,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      radius: 12,
+      life: 10,
+      bobPhase: 0,
+    });
+    spawnEnemy(st, 'zombie_dukun', 500, 310);
+    renderGame(mockCtx, st, 'p1', false);
+    assert(true, `renderGame completes cleanly on top-down theme: ${theme}`);
+  }
+
+  const brawlThemes = ['alun_alun', 'atap_warga', 'jembatan_kali'] as const;
+  for (const bTheme of brawlThemes) {
+    const bst = createBrawlState(
+      [
+        { id: 'p1', name: 'Bima', paletteIndex: 0, heroId: 'bima', isBot: false },
+        { id: 'p2', name: 'Clurit', paletteIndex: 1, heroId: 'mat_clurit', isBot: true },
+      ],
+      bTheme
+    );
+    renderGame(mockCtx, bst, 'p1', false);
+    assert(true, `renderGame completes cleanly on Brawl stage theme: ${bTheme}`);
+  }
+}
+
 console.log('\n=============================================');
 console.log(`SLASH & SARUNG VARIATION TESTS: ${passed} PASSED, ${failed} FAILED`);
 if (failed > 0) {
