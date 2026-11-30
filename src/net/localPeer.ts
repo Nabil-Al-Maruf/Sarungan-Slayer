@@ -854,7 +854,7 @@ export class LocalPeerManager {
   }
 
   private buildStickSnapshot(snap: CompactGameSnapshot, pState: CompactGameSnapshot['players'][number]): StickPersonalSnapshot {
-    const nearPosWarkop = Math.hypot(pState.x - 480, pState.y - 270) <= 135;
+    const nearPosWarkop = Math.hypot(pState.x - 480, pState.y - 313) <= 155;
     return {
       t: 'stick_snap',
       seq: snap.seq,
@@ -865,6 +865,7 @@ export class LocalPeerManager {
       ult: pState.ult,
       maxUlt: pState.maxUlt,
       coins: pState.coins,
+      reviveTickets: pState.reviveTickets ?? 0,
       stocks: pState.brawlStocks,
       kos: pState.brawlKos,
       gameMode: snap.gameMode,

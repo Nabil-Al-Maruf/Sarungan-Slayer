@@ -800,6 +800,75 @@ console.log('\n=== TEST 19: Procedural Texture Fallbacks & Full Render Smoke Tes
   }
 }
 
+console.log('\n=== TEST 20: Survival Warung Purchase System & Mabar Sync ===');
+{
+  const st = createSurvivalState(0, undefined, 'Tester', 'bima');
+  const p = st.players[0];
+  const surv = st.survival!;
+  p.coins = 1000;
+
+  // 1. Element upgrade preserves level even after toggling to 'none'
+  const r1 = buyShopItem(st, p, 'elem_badai');
+  assert(r1.ok && p.slashElement === 'badai' && p.slashElementLevel === 1 && p.coins === 925, 'Buy elem_badai Lv.1 costs 75 and equips Lv.1');
+  p.slashElement = 'none';
+  p.slashElementLevel = 1;
+  const r2 = buyShopItem(st, p, 'elem_badai');
+  assert(r2.ok && p.slashElement === 'badai' && p.slashElementLevel === 2 && p.coins === 775, 'After toggle to none, buying elem_badai upgrades Lv.1 -> Lv.2 for 150 (not reset)');
+  const r3 = buyShopItem(st, p, 'elem_badai');
+  assert(r3.ok && p.slashElementLevel === 3 && p.coins === 550, 'Buying elem_badai again upgrades Lv.2 -> Lv.3 for 225');
+  const rMax = buyShopItem(st, p, 'elem_badai');
+  assert(!rMax.ok && p.coins === 550, 'Buying elem_badai past Lv.3 is rejected without deducting coins');
+
+  // 2. es_teh_jumbo guards against full HP & knockedDown
+  p.hp = p.maxHp;
+  surv.core.hp = surv.core.maxHp;
+  const rFullHp = buyShopItem(st, p, 'es_teh_jumbo');
+  assert(!rFullHp.ok && p.coins === 550, 'es_teh_jumbo rejected when Player HP and Core HP are both full');
+
+  p.knockedDown = true;
+  p.hp = 10;
+  const rDowned = buyShopItem(st, p, 'es_teh_jumbo');
+  assert(!rDowned.ok && p.coins === 550, 'es_teh_jumbo rejected when player is knockedDown');
+
+  p.knockedDown = false;
+  p.hp = 40;
+  const rHealOk = buyShopItem(st, p, 'es_teh_jumbo');
+  assert(rHealOk.ok && p.hp === p.maxHp && p.coins === 440, 'es_teh_jumbo heals player and deducts 110 Receh when HP < maxHp');
+
+  // 3. kopi_pekat guards against full Ult
+  p.ult = p.maxUlt;
+  const rFullUlt = buyShopItem(st, p, 'kopi_pekat');
+  assert(!rFullUlt.ok && p.coins === 440, 'kopi_pekat rejected when Ult is already 100%');
+
+  p.ult = 20;
+  const rUltOk = buyShopItem(st, p, 'kopi_pekat');
+  assert(rUltOk.ok && p.ult === p.maxUlt && p.coins === 280, 'kopi_pekat refills Ult to 100% and deducts 160 Receh');
+
+  // 4. Snapshot packs reviveTickets and barricade levels (including Wave 31+ bottom barricade)
+  const rTicket = buyShopItem(st, p, 'tiket_revive');
+  assert(rTicket.ok && p.reviveTickets === 1, 'tiket_revive increments player.reviveTickets');
+  surv.barricades[0].level = 3;
+  surv.wave = 31;
+  surv.barricades.push({
+    id: 'bottom',
+    label: 'BARRICADE BAWAH',
+    x: 434,
+    y: 395,
+    w: 92,
+    h: 26,
+    level: 2,
+    hp: 300,
+    maxHp: 380,
+    hitFlashTimer: 0,
+  });
+  const snap = packGameSnapshot(st, 42);
+  assert(snap.players[0].reviveTickets === 1, 'packGameSnapshot includes player.reviveTickets');
+  const snapLeft = snap.barricades.find((b) => b.id === 'left');
+  const snapBottom = snap.barricades.find((b) => b.id === 'bottom');
+  assert(snapLeft?.level === 3, 'packGameSnapshot includes barricade level (Lv.3)');
+  assert(snapBottom?.level === 2 && snapBottom.hp === 300, 'packGameSnapshot includes Wave 31+ bottom barricade and its level');
+}
+
 console.log('\n=============================================');
 console.log(`SLASH & SARUNG VARIATION TESTS: ${passed} PASSED, ${failed} FAILED`);
 if (failed > 0) {

@@ -598,9 +598,11 @@ export function buyShopItem(
 
     const info = getBarricadeActionInfo(bar);
     if (info.disabled) return { ok: false, message: 'Barricade sudah maksimal!' };
-    if (player.coins < info.cost) return { ok: false, message: 'Uang Receh kurang rek!' };
+    if (player.coins < info.cost) {
+      return { ok: false, message: `Uang Receh kurang rek! Butuh ${info.cost} Receh.` };
+    }
 
-    player.coins -= info.cost;
+    player.coins = Math.max(0, player.coins - info.cost);
     if (bar.hp <= 0) {
       bar.level = 1;
       bar.maxHp = BARRICADE_MAX_HP[1];
@@ -628,11 +630,12 @@ export function buyShopItem(
 
   if (itemId.startsWith('ult_')) {
     const newUlt = itemId.replace('ult_', '') as UltType;
+    const def = ULT_DEFS[newUlt];
+    if (!def) return { ok: false, message: 'Jurus tidak dikenal' };
     player.ultType = newUlt;
     player.ult = player.maxUlt; // Always refill to 100% as milestone reward!
     player.pendingUltChoice = false; // Critical: clear pending milestone choice!
     state.soundQueue.push('pickup_kopi');
-    const def = ULT_DEFS[newUlt];
     state.floatingTexts.push({
       x: player.x,
       y: player.y - 54,
@@ -657,7 +660,10 @@ export function buyShopItem(
       };
     }
     const isSame = player.slashElement === elem;
-    const curLv = isSame ? (player.slashElementLevel || 1) : 0;
+    const curLv = Math.max(
+      isSame ? (player.slashElementLevel || 1) : 0,
+      player.unlockedElements?.[elem] || 0
+    );
     if (curLv >= 3) {
       return { ok: false, message: `Elemen ${elem.toUpperCase()} sudah Level Maksimal (Lv.3)!` };
     }
@@ -666,7 +672,7 @@ export function buyShopItem(
     if (player.coins < cost) {
       return { ok: false, message: `Uang Receh kurang rek! Butuh ${cost} Receh.` };
     }
-    player.coins -= cost;
+    player.coins = Math.max(0, player.coins - cost);
     player.slashElement = elem;
     player.slashElementLevel = nextLv;
     player.unlockedElements = player.unlockedElements || {};
@@ -712,9 +718,11 @@ export function buyShopItem(
     }
     const nextLv = (curLv + 1) as 1 | 2 | 3 | 4;
     const cost = TOWER_UPGRADE_COST[nextLv];
-    if (player.coins < cost) return { ok: false, message: 'Uang Receh kurang rek!' };
+    if (player.coins < cost) {
+      return { ok: false, message: `Uang Receh kurang rek! Butuh ${cost} Receh.` };
+    }
 
-    player.coins -= cost;
+    player.coins = Math.max(0, player.coins - cost);
     surv.core.towerLevel = nextLv;
     surv.core.towerActive = true;
     surv.core.towerCooldown = 0.2;
@@ -734,8 +742,10 @@ export function buyShopItem(
 
   if (itemId === 'upgrade_core') {
     const cost = getCoreUpgradeCost(surv.core.maxHp);
-    if (player.coins < cost) return { ok: false, message: 'Uang Receh kurang rek!' };
-    player.coins -= cost;
+    if (player.coins < cost) {
+      return { ok: false, message: `Uang Receh kurang rek! Butuh ${cost} Receh.` };
+    }
+    player.coins = Math.max(0, player.coins - cost);
     surv.core.maxHp += 200;
     surv.core.hp = Math.min(surv.core.maxHp, surv.core.hp + 200);
     state.soundQueue.push('pickup_heal');
@@ -757,8 +767,10 @@ export function buyShopItem(
     if (surv.core.shieldActive && surv.core.shieldHp > 0) {
       return { ok: false, message: 'Tameng Gaib sudah aktif untuk wave ini!' };
     }
-    if (player.coins < cost) return { ok: false, message: 'Uang Receh kurang rek!' };
-    player.coins -= cost;
+    if (player.coins < cost) {
+      return { ok: false, message: `Uang Receh kurang rek! Butuh ${cost} Receh.` };
+    }
+    player.coins = Math.max(0, player.coins - cost);
     surv.core.shieldActive = true;
     surv.core.shieldMaxHp = 250;
     surv.core.shieldHp = 250;
@@ -778,10 +790,12 @@ export function buyShopItem(
 
   if (itemId === 'tiket_revive') {
     const cost = 200;
-    if (player.coins < cost) return { ok: false, message: 'Uang Receh kurang rek!' };
+    if (player.coins < cost) {
+      return { ok: false, message: `Uang Receh kurang rek! Butuh ${cost} Receh.` };
+    }
 
     const downed = state.players.find((p) => p.knockedDown);
-    player.coins -= cost;
+    player.coins = Math.max(0, player.coins - cost);
     if (downed) {
       downed.knockedDown = false;
       downed.hp = downed.maxHp;
@@ -796,8 +810,16 @@ export function buyShopItem(
 
   if (itemId === 'es_teh_jumbo') {
     const cost = 110;
-    if (player.coins < cost) return { ok: false, message: 'Uang Receh kurang rek!' };
-    player.coins -= cost;
+    if (player.knockedDown) {
+      return { ok: false, message: 'Kamu sedang tumbang! Beli Tiket Revive dulu.' };
+    }
+    if (player.hp >= player.maxHp && surv.core.hp >= surv.core.maxHp) {
+      return { ok: false, message: 'HP Kamu & Pos Warkop sudah penuh!' };
+    }
+    if (player.coins < cost) {
+      return { ok: false, message: `Uang Receh kurang rek! Butuh ${cost} Receh.` };
+    }
+    player.coins = Math.max(0, player.coins - cost);
     player.hp = player.maxHp;
     surv.core.hp = Math.min(surv.core.maxHp, surv.core.hp + 150);
     state.soundQueue.push('pickup_heal');
@@ -816,8 +838,13 @@ export function buyShopItem(
 
   if (itemId === 'kopi_pekat') {
     const cost = 160;
-    if (player.coins < cost) return { ok: false, message: 'Uang Receh kurang rek!' };
-    player.coins -= cost;
+    if (player.ult >= player.maxUlt) {
+      return { ok: false, message: 'Bar Ultimate sudah 100% penuh!' };
+    }
+    if (player.coins < cost) {
+      return { ok: false, message: `Uang Receh kurang rek! Butuh ${cost} Receh.` };
+    }
+    player.coins = Math.max(0, player.coins - cost);
     player.ult = player.maxUlt;
     state.soundQueue.push('pickup_kopi');
     state.floatingTexts.push({

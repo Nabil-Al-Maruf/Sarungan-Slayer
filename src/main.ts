@@ -78,6 +78,8 @@ let state: GameState = createStoryState(1, selectedPalette, playerName, selected
 let menuOpen = true;
 let lobbyOpen = false;
 let shopOpen = false;
+let shopTxPending = false;
+let shopTxTimer: number | null = null;
 let buffModalOpen = false;
 let ultModalOpen = false;
 let lastSkillPickTime = 0;
@@ -557,6 +559,20 @@ const localPeer = new LocalPeerManager({
         if (lb) {
           lb.hp = sb.hp;
           lb.maxHp = sb.maxHp;
+          if (sb.level !== undefined) lb.level = sb.level as 1 | 2 | 3 | 4;
+        } else if (sb.id === 'bottom') {
+          state.survival.barricades.push({
+            id: 'bottom',
+            label: 'BARRICADE BAWAH',
+            x: 434,
+            y: 395,
+            w: 92,
+            h: 26,
+            level: (sb.level ?? 1) as 1 | 2 | 3 | 4,
+            hp: sb.hp,
+            maxHp: sb.maxHp,
+            hitFlashTimer: 0,
+          });
         }
       }
     }
@@ -575,6 +591,7 @@ const localPeer = new LocalPeerManager({
           sarungStyle: hDef.sarungStyle,
           slashElement: sp.elem || 'none',
           slashElementLevel: sp.elemLv || 1,
+          unlockedElements: sp.elem && sp.elem !== 'none' ? { [sp.elem]: sp.elemLv || 1 } : {},
           brawlStocks: sp.brawlStocks,
           brawlKos: sp.brawlKos,
           x: sp.x,
@@ -592,7 +609,7 @@ const localPeer = new LocalPeerManager({
           ult: sp.ult,
           maxUlt: sp.maxUlt,
           coins: sp.coins,
-          reviveTickets: 1,
+          reviveTickets: sp.reviveTickets ?? 0,
           knockedDown: sp.knockedDown,
           invulnTimer: sp.invulnTimer,
           hitFlashTimer: 0,
@@ -648,6 +665,7 @@ const localPeer = new LocalPeerManager({
         lp.maxHp = sp.maxHp;
         lp.ult = sp.ult;
         lp.coins = sp.coins;
+        if (sp.reviveTickets !== undefined) lp.reviveTickets = sp.reviveTickets;
         lp.knockedDown = sp.knockedDown;
         lp.ultType = sp.ultType;
         if (sp.heroId) {
@@ -657,6 +675,10 @@ const localPeer = new LocalPeerManager({
         }
         if (sp.elem) lp.slashElement = sp.elem;
         if (sp.elemLv) lp.slashElementLevel = sp.elemLv;
+        if (sp.elem && sp.elem !== 'none') {
+          lp.unlockedElements = lp.unlockedElements || {};
+          lp.unlockedElements[sp.elem] = Math.max(lp.unlockedElements[sp.elem] || 0, sp.elemLv || 1);
+        }
         if (sp.brawlStocks !== undefined) lp.brawlStocks = sp.brawlStocks;
         if (sp.brawlKos !== undefined) lp.brawlKos = sp.brawlKos;
       }
@@ -838,6 +860,10 @@ const localPeer = new LocalPeerManager({
       if (snap.kos !== undefined) p.brawlKos = snap.kos;
       if (snap.elem) p.slashElement = snap.elem;
       if (snap.elemLv) p.slashElementLevel = snap.elemLv;
+      if (snap.elem && snap.elem !== 'none') {
+        p.unlockedElements = p.unlockedElements || {};
+        p.unlockedElements[snap.elem] = Math.max(p.unlockedElements[snap.elem] || 0, snap.elemLv || 1);
+      }
     }
     if (snap.gameMode === 'brawl') {
       state.mode = 'brawl';
@@ -859,6 +885,20 @@ const localPeer = new LocalPeerManager({
           if (lb) {
             lb.hp = sb.hp;
             lb.maxHp = sb.maxHp;
+            if (sb.level !== undefined) lb.level = sb.level as 1 | 2 | 3 | 4;
+          } else if (sb.id === 'bottom') {
+            state.survival.barricades.push({
+              id: 'bottom',
+              label: 'BARRICADE BAWAH',
+              x: 434,
+              y: 395,
+              w: 92,
+              h: 26,
+              level: (sb.level ?? 1) as 1 | 2 | 3 | 4,
+              hp: sb.hp,
+              maxHp: sb.maxHp,
+              hitFlashTimer: 0,
+            });
           }
         }
       }
@@ -880,6 +920,8 @@ const localPeer = new LocalPeerManager({
     if (!p) return;
     const res = buyShopItem(state, p, itemId);
     localPeer.sendShopResult(playerId, res.ok, res.message);
+    snapSeq++;
+    localPeer.broadcastSnapshot(packGameSnapshot(state, snapSeq));
     audio.playQueue(state.soundQueue);
     state.soundQueue.length = 0;
   },
@@ -888,6 +930,11 @@ const localPeer = new LocalPeerManager({
     skipIntermission(state);
   },
   onShopResult(ok: boolean, message: string) {
+    shopTxPending = false;
+    if (shopTxTimer !== null) {
+      window.clearTimeout(shopTxTimer);
+      shopTxTimer = null;
+    }
     if (shopFeedbackEl) {
       shopFeedbackEl.textContent = message;
       shopFeedbackEl.style.color = ok ? '#4ade80' : '#f87171';
@@ -1333,6 +1380,33 @@ function refreshShopUI(): void {
   }
   if (shieldCost) shieldCost.textContent = shieldActive ? 'AKTIF ✓' : '150 Receh';
 
+  const esTehBtn = document.querySelector<HTMLButtonElement>('.shop-item-btn[data-item="es_teh_jumbo"]');
+  if (esTehBtn) {
+    const esTehPill = esTehBtn.querySelector<HTMLElement>('.price-pill');
+    if (player.knockedDown) {
+      esTehBtn.disabled = true;
+      if (esTehPill) esTehPill.textContent = 'TUMBANG';
+    } else if (player.hp >= player.maxHp && surv.core.hp >= surv.core.maxHp) {
+      esTehBtn.disabled = true;
+      if (esTehPill) esTehPill.textContent = 'PENUH ✓';
+    } else {
+      esTehBtn.disabled = false;
+      if (esTehPill) esTehPill.textContent = '110 Receh';
+    }
+  }
+
+  const kopiBtn = document.querySelector<HTMLButtonElement>('.shop-item-btn[data-item="kopi_pekat"]');
+  if (kopiBtn) {
+    const kopiPill = kopiBtn.querySelector<HTMLElement>('.price-pill');
+    if (player.ult >= player.maxUlt) {
+      kopiBtn.disabled = true;
+      if (kopiPill) kopiPill.textContent = 'PENUH ✓';
+    } else {
+      kopiBtn.disabled = false;
+      if (kopiPill) kopiPill.textContent = '160 Receh';
+    }
+  }
+
   const curUlt = player.ultType ?? 'gasing';
   const ultDef = ULT_DEFS[curUlt];
   const iconEl = document.getElementById('shop-ult-active-icon');
@@ -1368,7 +1442,10 @@ function refreshShopUI(): void {
     }
 
     const isEquipped = player.slashElement === cfg.id;
-    const curLv = isEquipped ? (player.slashElementLevel || 1) : 0;
+    const curLv = Math.max(
+      isEquipped ? (player.slashElementLevel || 1) : 0,
+      player.unlockedElements?.[cfg.id as SlashElement] || 0
+    );
     if (curLv >= 3) {
       btn.disabled = true;
       if (desc) desc.textContent = `${cfg.name} (Lv.3 MAKSIMAL) • ${cfg.perk}`;
@@ -1577,6 +1654,11 @@ function toggleWarung(): void {
 
   if (shopOpen) {
     shopOpen = false;
+    shopTxPending = false;
+    if (shopTxTimer !== null) {
+      window.clearTimeout(shopTxTimer);
+      shopTxTimer = null;
+    }
     shopOverlay.classList.add('hidden');
     return;
   }
@@ -2579,6 +2661,13 @@ document.querySelectorAll<HTMLButtonElement>('.shop-item-btn[data-item], .shop-u
     if (!player) return;
 
     if (localPeer.connected && !localPeer.isHost) {
+      if (shopTxPending) return;
+      shopTxPending = true;
+      if (shopTxTimer !== null) window.clearTimeout(shopTxTimer);
+      shopTxTimer = window.setTimeout(() => {
+        shopTxPending = false;
+        shopTxTimer = null;
+      }, 1500);
       localPeer.sendBuyItem(itemId);
       shopFeedbackEl.textContent = 'Memproses transaksi ke Host...';
       shopFeedbackEl.style.color = '#38bdf8';
@@ -2602,11 +2691,13 @@ btnSkipIntermission.addEventListener('click', () => {
     skipIntermission(state);
   }
   shopOpen = false;
+  shopTxPending = false;
   shopOverlay.classList.add('hidden');
 });
 
 document.getElementById('btn-close-shop')!.addEventListener('click', () => {
   shopOpen = false;
+  shopTxPending = false;
   shopOverlay.classList.add('hidden');
 });
 
@@ -2614,6 +2705,7 @@ shopOverlay?.addEventListener('click', (e) => {
   if (e.target === shopOverlay) {
     audio.unlock();
     shopOpen = false;
+    shopTxPending = false;
     shopOverlay.classList.add('hidden');
   }
 });

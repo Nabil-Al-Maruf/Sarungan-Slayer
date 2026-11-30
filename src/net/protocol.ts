@@ -46,6 +46,7 @@ export interface PlayerCompactRow {
   maxUlt: number;
   ultActiveTimer?: number;
   coins: number;
+  reviveTickets?: number;
   animTime: number;
   knockedDown: boolean;
   ultType?: UltType;
@@ -97,7 +98,7 @@ export interface CompactGameSnapshot {
     shieldHp: number;
     towerLevel: number;
   };
-  barricades: Array<{ id: string; hp: number; maxHp: number }>;
+  barricades: Array<{ id: string; hp: number; maxHp: number; level?: number }>;
   players: PlayerCompactRow[];
   enemies?: EnemyCompactRow[];
   projectiles?: Array<{ x: number; y: number; angle?: number; spin?: number; kind: string; color: string; radius: number }>;
@@ -137,7 +138,7 @@ export interface StickPersonalSnapshot {
     shieldHp: number;
     towerLevel: number;
   };
-  barricades?: Array<{ id: string; hp: number; maxHp: number }>;
+  barricades?: Array<{ id: string; hp: number; maxHp: number; level?: number }>;
   elem?: SlashElement;
   elemLv?: number;
   soundCue?: SoundEvent;
@@ -186,6 +187,7 @@ export function packGameSnapshot(state: GameState, seq: number): CompactGameSnap
     maxUlt: p.maxUlt,
     ultActiveTimer: p.ultActiveTimer > 0 ? Math.round(p.ultActiveTimer * 100) / 100 : 0,
     coins: p.coins,
+    reviveTickets: p.reviveTickets,
     animTime: Math.round(p.animTime * 100) / 100,
     knockedDown: p.knockedDown,
     ultType: p.ultType,
@@ -300,6 +302,7 @@ export function packGameSnapshot(state: GameState, seq: number): CompactGameSnap
       id: b.id,
       hp: Math.ceil(b.hp),
       maxHp: b.maxHp,
+      level: b.level,
     })),
     players,
     enemies,
