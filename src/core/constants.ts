@@ -2,7 +2,34 @@ import type { HeroId, SarungStyle, SlashStyle, UltType } from './types';
 
 export const VIRTUAL_WIDTH = 960;
 export const VIRTUAL_HEIGHT = 540;
-export const FIXED_DT = 1 / 60;
+export const MAX_FPS = 60;
+export const FIXED_DT = 1 / MAX_FPS;
+export const FRAME_INTERVAL_MS = 1000 / MAX_FPS;
+export const FRAME_JITTER_TOLERANCE_MS = 1.5;
+
+/**
+ * Gates requestAnimationFrame callbacks so rendering never exceeds MAX_FPS (60 FPS),
+ * while carrying small sub-frame remainders to avoid dropping to 45/48 FPS on 90/144Hz screens.
+ */
+export function shouldRenderFrame(
+  now: number,
+  lastRenderTime: number
+): { render: boolean; nextLastRenderTime: number } {
+  if (lastRenderTime <= 0) {
+    return { render: true, nextLastRenderTime: now };
+  }
+  const elapsed = now - lastRenderTime;
+  if (elapsed < FRAME_INTERVAL_MS - FRAME_JITTER_TOLERANCE_MS) {
+    return { render: false, nextLastRenderTime: lastRenderTime };
+  }
+  if (elapsed < FRAME_INTERVAL_MS) {
+    return { render: true, nextLastRenderTime: lastRenderTime + FRAME_INTERVAL_MS };
+  }
+  if (elapsed > 100) {
+    return { render: true, nextLastRenderTime: now };
+  }
+  return { render: true, nextLastRenderTime: now - (elapsed % FRAME_INTERVAL_MS) };
+}
 
 // Top-Down Playable Walkable Bounds (leaves top strip for 3/4 Kampung buildings)
 export const ARENA_MIN_X = 36;

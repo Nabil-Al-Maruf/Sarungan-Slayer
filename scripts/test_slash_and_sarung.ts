@@ -1,5 +1,5 @@
 import { HERO_DEFS, HERO_LIST, getHeroDef } from '../src/core/heroes';
-import { PLAYER_PALETTES } from '../src/core/constants';
+import { MAX_FPS, PLAYER_PALETTES, shouldRenderFrame } from '../src/core/constants';
 import type { GameState, HeroId, PlayerInput, SlashElement } from '../src/core/types';
 import { createBrawlState, stepBrawl } from '../src/modes/brawl';
 import { createSandboxState, cyclePlayerSlashElement, upgradePlayerSlashLevel } from '../src/modes/sandbox';
@@ -1008,6 +1008,31 @@ console.log('\n=== TEST 21: Freeze/Stun Visuals, Bima Buff, Pak RT Lifesteal ICD
 
   const htmlContent = fs.readFileSync(path.resolve('index.html'), 'utf-8');
   assert(htmlContent.includes('id="conn-mode-bt"') && htmlContent.includes('id="bluetooth-p2p-panel"'), 'Lobby HTML exposes Bluetooth Mabar toggle & panel');
+}
+
+console.log('\n=== TEST 22: 60 FPS Max Frame Rate Limiter ===');
+{
+  assert(MAX_FPS === 60, `MAX_FPS constant equals 60 (got ${MAX_FPS})`);
+
+  const simFps = (stepMs: number): number => {
+    let last = 0;
+    let rendered = 0;
+    for (let t = 0; t <= 1000; t += stepMs) {
+      const g = shouldRenderFrame(t, last);
+      if (g.render) {
+        if (t > 0) rendered++;
+        last = g.nextLastRenderTime;
+      }
+    }
+    return rendered;
+  };
+
+  const fps120 = simFps(1000 / 120);
+  const fps144 = simFps(1000 / 144);
+  const fps60 = simFps(16.67);
+  assert(fps120 >= 59 && fps120 <= 60, `120Hz display is capped cleanly to <= 60 FPS (${fps120})`);
+  assert(fps144 >= 59 && fps144 <= 60, `144Hz display is capped cleanly to <= 60 FPS (${fps144})`);
+  assert(fps60 >= 59 && fps60 <= 60, `60Hz display preserves full ~60 FPS without halving (${fps60})`);
 }
 
 console.log('\n=============================================');

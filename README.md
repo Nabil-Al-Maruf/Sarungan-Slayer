@@ -4,7 +4,7 @@
 > *Zero Install • HTML5 Canvas 2D Engine (60 FPS) • Cross-Platform (Mobile, PC, Tablet, Smart TV) • Local Node.js + Socket.IO LAN Server & PeerJS P2P.*
 
 [![GitHub Pages](https://img.shields.io/badge/PLAY%20ONLINE-GitHub%20Pages-24292e?style=for-the-badge&logo=github)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
-[![Version](https://img.shields.io/badge/version-2.3.0%20Freeze%20%26%20Bluetooth%20Mabar-orange?style=for-the-badge)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
+[![Version](https://img.shields.io/badge/version-2.3.1%20Max%2060%20FPS%20Cap-orange?style=for-the-badge)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
 [![Tech Stack](https://img.shields.io/badge/tech-Node.js%20%7C%20Socket.IO%20%7C%20TypeScript%20%7C%20Canvas2D-blue?style=for-the-badge)](https://github.com/Nabil-Al-Maruf/Sarungan-Slayer)
 
 ---
@@ -129,6 +129,7 @@ Buka `http://localhost:3000` di Laptop, dan buka alamat IP LAN (misal `http://19
 
 ## 📝 Riwayat Versi Terbaru
 
+- **v2.3.1:** Mengunci render game **maksimal 60 FPS** (`MAX_FPS = 60` + `shouldRenderFrame`) agar stabil dan hemat baterai di layar 90Hz/120Hz/144Hz serta tampilan label `BT` saat memakai Bluetooth Direct P2P.
 - **v2.3.0:** Memperjelas **Efek Beku Es** (balok es kristal bening + duri es + `BEKU!`) & **Stun Petir/Pusing** pada zombie maupun petarung Brawl; **Buff Cak Bima** (damage dasar, elemen *Badai*, Pecut Kilat, serta pusaran tarik & ledakan akhir *Badai Gasing*); **Penyeimbangan Pak RT & Sedot Darah** (cooldown internal `0.65s` & batas stack lifesteal serta perbaikan double-hit/ult *Mercon Banting*); **Sinkronisasi jalur api Naga Barong Gus Dimas** tepat di sepanjang lintasan naga; serta **Mode Mabar Bluetooth (0 Kuota)** (Bluetooth PAN, Direct Offline P2P, & Gamepad Bluetooth).
 - **v2.2.2:** Perbaikan sistem pembelian **Warung Warkop (Survival)**: menjaga progres level elemen saat gonta-ganti dengan tombol `Q`, mencegah pemborosan *Es Teh Jumbo* / *Kopi Pekat* saat bar penuh atau sedang tumbang, menyinkronkan *Tiket Revive*, level barikade Lv.1–4, dan Barikade Bawah Wave 31+ ke klien Mabar & Stick Controller secara instan, serta pengaman *double-click* transaksi Mabar.
 - **v2.2.1:** Menambahkan sistem **Hitstop ala Super Smash Bros di Mode Brawl** (jeda beku bertingkat untuk Jab, Up-Launcher, Finisher/Lethal Spark, Meteor Spike, Proyektil, Ultimate, Kendi Emas, & Ring-Out KO) lengkap dengan efek visual *Hitlag Shiver* + cincin kejut tumbukan dan sinkronisasi Mabar.

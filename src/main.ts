@@ -1,6 +1,6 @@
 import './style.css';
 import { ProceduralAudio } from './audio/sfx';
-import { FIXED_DT, PLAYER_PALETTES, ULT_DEFS, VIRTUAL_HEIGHT, VIRTUAL_WIDTH } from './core/constants';
+import { FIXED_DT, MAX_FPS, PLAYER_PALETTES, ULT_DEFS, VIRTUAL_HEIGHT, VIRTUAL_WIDTH, shouldRenderFrame } from './core/constants';
 import { HERO_DEFS, getHeroDef } from './core/heroes';
 import { InputManager } from './core/input';
 import { getHeroZombieMatchups } from './core/zombieMatchups';
@@ -3337,23 +3337,30 @@ if (inviteRoom && inviteRoom.trim().length === 4) {
   }
 }
 
-// Fixed-timestep 60Hz Loop + Network Sync
+// Fixed-timestep 60Hz Loop + 60 FPS Hard Cap + Network Sync
 let lastTime = performance.now();
+let lastRenderTime = 0;
 let accumulator = 0;
 let fpsFrames = 0;
 let fpsLastSample = performance.now();
-let currentFps = 60;
+let currentFps = MAX_FPS;
 let snapSeq = 0;
 let snapAccum = 0;
 
 function frame(now: number): void {
+  requestAnimationFrame(frame);
+
+  const gate = shouldRenderFrame(now, lastRenderTime);
+  if (!gate.render) return;
+  lastRenderTime = gate.nextLastRenderTime;
+
   const delta = Math.min(0.1, (now - lastTime) / 1000);
   lastTime = now;
   accumulator += delta;
 
   fpsFrames++;
   if (now - fpsLastSample >= 500) {
-    currentFps = Math.round((fpsFrames * 1000) / (now - fpsLastSample));
+    currentFps = Math.min(MAX_FPS, Math.round((fpsFrames * 1000) / (now - fpsLastSample)));
     fpsFrames = 0;
     fpsLastSample = now;
   }
@@ -3582,7 +3589,12 @@ function frame(now: number): void {
 
   const sigDot =
     localPeer.pingMs <= 45 ? '🟢' : localPeer.pingMs <= 110 ? '🟡' : '🔴';
-  const netLabel = localPeer.transport === 'peerjs' ? 'P2P' : 'LAN';
+  const netLabel =
+    localPeer.transport === 'offline-rtc'
+      ? 'BT'
+      : localPeer.transport === 'peerjs'
+        ? 'P2P'
+        : 'LAN';
   const perfText = localPeer.connected
     ? `${currentFps} FPS • ${sigDot} ${localPeer.pingMs}ms ${netLabel}`
     : `${currentFps} FPS`;
@@ -3592,7 +3604,6 @@ function frame(now: number): void {
     perfText,
     localPeer.connected && localPeer.localRole === 'monitor'
   );
-  requestAnimationFrame(frame);
 }
 
 requestAnimationFrame(frame);
