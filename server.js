@@ -35,9 +35,9 @@ app.get('/api/lan-info', (_req, res) => {
   res.json({ wifiIps, bluetoothIps, port: PORT });
 });
 
-app.get('/api/rooms', (req, res) => {
-  const q = String(req.query?.q || '').trim().toLowerCase();
-  const list = Array.from(rooms.values())
+function getRoomsList(query = '') {
+  const q = String(query || '').trim().toLowerCase();
+  return Array.from(rooms.values())
     .map((room) => {
       const fighters = Array.from(room.players.values()).filter((p) => p.role !== 'monitor');
       return {
@@ -62,7 +62,15 @@ app.get('/api/rooms', (req, res) => {
       if (a.connType !== b.connType) return a.connType === 'bluetooth' ? -1 : 1;
       return b.playerCount - a.playerCount;
     });
-  res.json({ rooms: list });
+}
+
+function broadcastRoomsUpdated() {
+  io.emit('rooms_updated', { rooms: getRoomsList() });
+}
+
+app.get('/api/rooms', (req, res) => {
+  const q = String(req.query?.q || '');
+  res.json({ rooms: getRoomsList(q) });
 });
 
 // Serve static frontend assets
@@ -190,6 +198,11 @@ io.on('connection', (socket) => {
       players: getLobbyPlayersList(room),
       mode: room.mode,
     });
+    broadcastRoomsUpdated();
+  });
+
+  socket.on('list_rooms', () => {
+    socket.emit('rooms_updated', { rooms: getRoomsList() });
   });
 
   // 2. Join Room (Client)
@@ -202,12 +215,22 @@ io.on('connection', (socket) => {
       heroId = 'bima',
       deviceName = '',
     } = data || {};
-    const roomCode = (rawCode || '').trim().toUpperCase().slice(0, 4);
-    const room = rooms.get(roomCode);
+    const cleanedQuery = String(rawCode || '').trim();
+    const upperCode = cleanedQuery.toUpperCase().slice(0, 4);
+    let room = rooms.get(upperCode);
+    if (!room && cleanedQuery) {
+      const qLower = cleanedQuery.toLowerCase();
+      room = Array.from(rooms.values()).find(
+        (r) =>
+          (r.deviceName && r.deviceName.toLowerCase() === qLower) ||
+          (r.deviceName && r.deviceName.toLowerCase().includes(qLower))
+      );
+    }
+    const roomCode = room ? room.code : upperCode;
 
     if (!room) {
       socket.emit('status_error', {
-        message: `Room [${roomCode}] tidak ditemukan! Pastikan kode benar & 1 Wi-Fi.`,
+        message: `Room [${roomCode}] tidak ditemukan! Pastikan kode benar & 1 Wi-Fi / Bluetooth.`,
       });
       return;
     }
@@ -270,6 +293,7 @@ io.on('connection', (socket) => {
       players: getLobbyPlayersList(room),
       mode: room.mode,
     });
+    broadcastRoomsUpdated();
   });
 
   // 3. Hero Picking (Unique Hero Lock per Mabar Room)
@@ -476,6 +500,7 @@ io.on('connection', (socket) => {
         reason: 'Host telah meninggalkan permainan.',
       });
       rooms.delete(mapping.roomCode);
+      broadcastRoomsUpdated();
     } else {
       // Client disconnected: remove and notify host
       room.players.delete(mapping.playerId);
@@ -487,6 +512,7 @@ io.on('connection', (socket) => {
         players: getLobbyPlayersList(room),
         mode: room.mode,
       });
+      broadcastRoomsUpdated();
     }
   });
 });
@@ -514,7 +540,7 @@ function getCategorizedLocalIps() {
 server.listen(PORT, '0.0.0.0', () => {
   const { wifiIps, bluetoothIps } = getCategorizedLocalIps();
   console.log('\n' + '='.repeat(64));
-  console.log(' 🔥 AREK SARUNGAN SLAYER — LOCAL MULTIPLAYER SERVER (v2.3.0)');
+  console.log(' 🔥 AREK SARUNGAN SLAYER — LOCAL MULTIPLAYER SERVER (v3.0.3)');
   console.log(' ⚡ Node.js + Socket.IO (Wi-Fi LAN & Bluetooth PAN • Bebas Kuota!)');
   console.log('='.repeat(64));
   console.log(` 🖥️  Local:    http://localhost:${PORT}`);

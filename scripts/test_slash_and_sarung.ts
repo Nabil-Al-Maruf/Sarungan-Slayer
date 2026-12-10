@@ -1291,6 +1291,52 @@ console.log('\n=== TEST 24: v3.0.0 Major Overhaul (Unique Heroes, Passives, Upgr
       htmlContent.includes('id="bt-recent-devices"'),
     'HTML exposes custom Device Name input, Target Device join input & recent devices chips'
   );
+
+  // 24I: v3.0.3 Zero-Code Bluetooth Instant Join & Turbo Anti-Lag Netcode
+  const stCompact = createSurvivalState(0, undefined, 'Tester', 'bima');
+  stCompact.players[0].x = 412.74;
+  stCompact.players[0].y = 309.32;
+  stCompact.enemies = [];
+  stCompact.projectiles = [];
+  stCompact.crates = [];
+  stCompact.pickups = [];
+  stCompact.hazards = [];
+  stCompact.slashes = [];
+  const compactSnap = packGameSnapshot(stCompact, 7);
+  assert(
+    compactSnap.players[0].x === 413 &&
+      compactSnap.players[0].y === 309 &&
+      compactSnap.players[0].z === undefined &&
+      compactSnap.players[0].knockedDown === undefined &&
+      compactSnap.enemies === undefined &&
+      compactSnap.projectiles === undefined &&
+      compactSnap.crates === undefined,
+    'packGameSnapshot strips zero defaults & empty arrays and rounds coordinates to integers'
+  );
+  assert(
+    peerTs.includes('ordered: false') &&
+      peerTs.includes('maxRetransmits: 0') &&
+      peerTs.includes('reliable: false') &&
+      peerTs.includes('8192') &&
+      peerTs.includes('BT_OPEN_SLOT_PREFIX') &&
+      peerTs.includes('discoverBluetoothRooms(') &&
+      peerTs.includes('joinDiscoveredRoom('),
+    'localPeer.ts implements unordered fast DataChannel, 8KB backpressure guard, Open Slots & instant room join'
+  );
+  assert(
+    serverJs.includes("io.emit('rooms_updated'") && serverJs.includes("socket.on('list_rooms'"),
+    'server.js broadcasts real-time rooms_updated events on room create/join/disconnect'
+  );
+  const mainTs = fs.readFileSync(path.resolve('src/main.ts'), 'utf-8');
+  assert(
+    htmlContent.includes('id="wifi-lobby-actions-row"') &&
+      htmlContent.includes('id="bt-host-ready-bar"') &&
+      htmlContent.includes('id="btn-bt-start-mabar"') &&
+      htmlContent.includes('id="bt-role-coop"') &&
+      htmlContent.includes('id="bt-role-stick"') &&
+      mainTs.includes("wifiLobbyActionsRow?.classList.toggle('hidden', mode === 'bluetooth')"),
+    'Bluetooth mode hides Wi-Fi room code boxes & exposes 1-Tap Join + Role & Host Ready bar'
+  );
 }
 
 console.log('\n=============================================');

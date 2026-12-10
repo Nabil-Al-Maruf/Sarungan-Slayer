@@ -516,7 +516,7 @@
                   </div>
                   <div class="credit-row">
                     <span class="credit-role">VERSI RILIS</span>
-                    <strong>v3.0.2 — Nama Perangkat Custom &amp; Gabung Bluetooth Lebih Gampang</strong>
+                    <strong>v3.0.3 — Bluetooth Instant Join (0 Kode Room) &amp; Turbo Anti-Lag</strong>
                   </div>
                 </div>
               </div>
@@ -535,6 +535,17 @@
               </div>
 
               <div class="subpanel-body">
+                <div class="changelog-entry">
+                  <div class="changelog-head">
+                    <span class="version-badge">v3.0.3</span>
+                    <strong>Bluetooth Mabar Ala Two Guys &amp; Zombies: 0 Kode Room, 1-Tap Join &amp; Turbo Anti-Lag!</strong>
+                  </div>
+                  <ul class="changelog-list">
+                    <li><b>Tanpa Kode Room Lagi di Mode Bluetooth:</b> Saat tab <b>🔵 BLUETOOTH (0 KUOTA)</b> dipilih, kotak kode room 4 huruf otomatis disembunyikan — Host klik <b>BUAT ROOM BLUETOOTH</b> dan teman langsung klik tombol hijau <b>JOIN ➔</b> di daftar radar perangkat!</li>
+                    <li><b>Netcode Turbo Anti-Lemot (Dual-Channel &amp; Kompresi -60%):</b> Menambahkan jalur cepat <i>unordered/unreliable DataChannel</i>, kompresi paket snapshot hingga ~60%, penjaga antrean ketat 8KB, &amp; prediksi gerakan 60 FPS yang mulus di Bluetooth PAN maupun P2P!</li>
+                    <li><b>Auto-Discover PeerJS Open Slots &amp; Push Live:</b> Room Bluetooth kini otomatis muncul real-time di jaringan lokal (Socket.IO push) maupun GitHub Pages (PeerJS <i>Open Slots</i>) tanpa perlu mengetik kode room.</li>
+                  </ul>
+                </div>
                 <div class="changelog-entry">
                   <div class="changelog-head">
                     <span class="version-badge">v3.0.2</span>
@@ -956,7 +967,7 @@
 
             <div class="title-bottom-credit scenic-footer-credit" id="menu-footer-credit">
               <span>© 2026 Nabil Al-Ma'ruf • Arek Sarungan Slayer</span>
-              <span>v3.0.2</span>
+              <span>v3.0.3</span>
             </div>
           </div>
 
@@ -965,7 +976,7 @@
             <button id="btn-open-heroes" class="dock-icon-btn dock-purple" title="Ensiklopedia 6 Hero &amp; Jurus Ulti">
               <span class="dock-emoji">🥋</span>
             </button>
-            <button id="btn-open-changelog" class="dock-icon-btn dock-red" title="Info Update v3.0.2">
+            <button id="btn-open-changelog" class="dock-icon-btn dock-red" title="Info Update v3.0.3">
               <span class="dock-emoji">📰</span>
             </button>
             <button id="btn-quick-survival" class="dock-icon-btn dock-gold" title="Survival Solo & Rekor Wave">
@@ -1036,10 +1047,10 @@
               </ol>
             </div>
 
-            <!-- Panel Khusus Bluetooth Mabar (Nama Perangkat, Buat Room, Cari Device / Room Radar & Direct P2P) -->
+            <!-- Panel Khusus Bluetooth Mabar (Ala Two Guys & Zombies: 0 Kode Room, 1-Tap Join!) -->
             <div id="bluetooth-p2p-panel" class="bt-p2p-panel hidden">
               <div class="bt-p2p-header">
-                <strong>🔵 MABAR BLUETOOTH • BUAT NAMA PERANGKAT &amp; CARI DEVICE</strong>
+                <strong>🔵 BLUETOOTH INSTANT MABAR • 0 KODE ROOM • 1-TAP JOIN</strong>
                 <span id="bt-lan-hint" class="bt-lan-hint">Cek jalur Bluetooth PAN / Radar...</span>
               </div>
 
@@ -1055,37 +1066,58 @@
                 />
               </div>
 
+              <div class="bt-role-bar">
+                <span class="bt-device-label">🎮 PERAN SAAT GABUNG:</span>
+                <div class="setting-seg join-role-seg bt-role-seg">
+                  <button id="bt-role-coop" class="seg-btn active" type="button" data-role="coop">📱 Layar Dewe</button>
+                  <button id="bt-role-stick" class="seg-btn" type="button" data-role="stick">🎮 Stick Gamepad</button>
+                </div>
+              </div>
+
               <div class="bt-primary-actions">
                 <button id="btn-bt-create-room" class="mabar-btn mini-btn">🔵 BUAT ROOM BLUETOOTH</button>
-                <button id="btn-bt-scan-all" class="secondary-btn mini-btn">🔍 CARI DEVICE / ROOM</button>
+                <button id="btn-bt-scan-all" class="secondary-btn mini-btn">🔍 CARI PERANGKAT / ROOM</button>
+              </div>
+
+              <div id="bt-host-ready-bar" class="bt-host-ready-bar hidden">
+                <div id="bt-host-ready-title" class="bt-host-ready-title">
+                  🟢 ROOM BLUETOOTH AKTIF! Teman tinggal klik JOIN di daftar perangkat.
+                </div>
+                <div class="bt-host-ready-actions">
+                  <button id="btn-bt-start-mabar" class="primary-btn mini-btn">MULAI MABAR SURVIVAL ➔</button>
+                  <button id="btn-bt-close-room" class="ghost-btn mini-btn">✕ TUTUP ROOM</button>
+                </div>
               </div>
 
               <div class="bt-radar-box">
-                <div class="bt-direct-join-row">
-                  <input
-                    id="input-bt-target-device"
-                    class="bt-device-input"
-                    type="text"
-                    maxlength="22"
-                    placeholder="Ketik Nama Perangkat Host (misal: HP Bima)..."
-                    autocomplete="off"
-                  />
-                  <button id="btn-bt-join-device" class="secondary-btn mini-btn">🤝 GABUNG</button>
-                </div>
-                <div id="bt-recent-devices" class="bt-recent-chips"></div>
                 <div class="bt-radar-header">
                   <div class="bt-radar-status-wrap">
                     <span id="bt-radar-dot" class="bt-radar-dot"></span>
-                    <span id="bt-radar-status">Siap mencari Room Bluetooth / Perangkat di sekitar...</span>
+                    <span id="bt-radar-status">Memindai perangkat &amp; room Bluetooth otomatis...</span>
                   </div>
                   <button id="btn-bt-scan-os" class="ghost-btn mini-btn" title="Pindai perangkat Bluetooth OS / Web Bluetooth">
                     📡 SCAN DEVICE BLUETOOTH (OS)
                   </button>
                 </div>
                 <div id="bt-room-list" class="bt-discovery-list">
-                  <div class="bt-discovery-empty">Belum ada Room ditemukan. Klik <b>CARI DEVICE / ROOM</b> atau ketik <b>Nama Perangkat Host</b> di atas.</div>
+                  <div class="bt-discovery-empty">Menunggu Host menekan <b>🔵 BUAT ROOM BLUETOOTH</b>... Begitu aktif, nama perangkat langsung muncul dan tinggal klik <b>JOIN ➔</b>!</div>
                 </div>
+                <div id="bt-recent-devices" class="bt-recent-chips"></div>
                 <div id="bt-device-list" class="bt-discovery-list"></div>
+                <details class="bt-advanced-details bt-manual-name-details">
+                  <summary>🔎 Atau Gabung Cepat via Nama Perangkat Tertentu</summary>
+                  <div class="bt-direct-join-row" style="margin-top: 6px;">
+                    <input
+                      id="input-bt-target-device"
+                      class="bt-device-input"
+                      type="text"
+                      maxlength="22"
+                      placeholder="Ketik Nama Perangkat Host (misal: HP Bima)..."
+                      autocomplete="off"
+                    />
+                    <button id="btn-bt-join-device" class="secondary-btn mini-btn">🤝 GABUNG</button>
+                  </div>
+                </details>
               </div>
 
               <details id="bt-offline-p2p-details" class="bt-advanced-details">
@@ -1183,8 +1215,8 @@
               </div>
             </div>
 
-            <!-- 2-Column Action Deck: Buat Room (Kiri) vs Gabung Room (Kanan) -->
-            <div class="lobby-actions-row">
+            <!-- 2-Column Action Deck: Buat Room (Kiri) vs Gabung Room (Kanan) — khusus mode Wi-Fi/Hotspot -->
+            <div id="wifi-lobby-actions-row" class="lobby-actions-row">
               <!-- Kolom Kiri: Host -->
               <div class="lobby-box">
                 <span class="lobby-box-title" id="label-host-mode">👑 HOST CO-OP (LAYAR DEWE)</span>

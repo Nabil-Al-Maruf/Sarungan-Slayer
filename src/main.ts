@@ -33,7 +33,7 @@ import {
   TOWER_UPGRADE_COST,
   type ShopItemId,
 } from './modes/survival';
-import { LocalPeerManager, type DiscoveredBtDevice } from './net/localPeer';
+import { LocalPeerManager, type DiscoveredBtDevice, type DiscoveredRoom } from './net/localPeer';
 import {
   packGameSnapshot,
   type CompactGameSnapshot,
@@ -173,6 +173,13 @@ const btRecentDevicesEl = document.getElementById('bt-recent-devices') as HTMLDi
 const btnBtCreateRoom = document.getElementById('btn-bt-create-room') as HTMLButtonElement | null;
 const btnBtScanAll = document.getElementById('btn-bt-scan-all') as HTMLButtonElement | null;
 const btnBtScanOs = document.getElementById('btn-bt-scan-os') as HTMLButtonElement | null;
+const btRoleCoopBtn = document.getElementById('bt-role-coop') as HTMLButtonElement | null;
+const btRoleStickBtn = document.getElementById('bt-role-stick') as HTMLButtonElement | null;
+const btHostReadyBar = document.getElementById('bt-host-ready-bar') as HTMLDivElement | null;
+const btHostReadyTitle = document.getElementById('bt-host-ready-title') as HTMLDivElement | null;
+const btnBtStartMabar = document.getElementById('btn-bt-start-mabar') as HTMLButtonElement | null;
+const btnBtCloseRoom = document.getElementById('btn-bt-close-room') as HTMLButtonElement | null;
+const wifiLobbyActionsRow = document.getElementById('wifi-lobby-actions-row') as HTMLDivElement | null;
 const btRadarDotEl = document.getElementById('bt-radar-dot') as HTMLElement | null;
 const btRadarStatusEl = document.getElementById('bt-radar-status') as HTMLElement | null;
 const btRoomListEl = document.getElementById('bt-room-list') as HTMLDivElement | null;
@@ -569,13 +576,13 @@ const localPeer = new LocalPeerManager({
           ultUpgradeLv: sp.ultLv || 0,
           x: sp.x,
           y: sp.y,
-          z: sp.z,
+          z: sp.z ?? 0,
           vx: sp.vx,
           vy: sp.vy,
           vz: 0,
           radius: 18,
           dirX: sp.dirX,
-          dirY: 0,
+          dirY: sp.dirY ?? 0,
           jumpsRemaining: 2,
           hp: sp.hp,
           maxHp: sp.maxHp,
@@ -583,28 +590,28 @@ const localPeer = new LocalPeerManager({
           maxUlt: sp.maxUlt,
           coins: sp.coins,
           reviveTickets: sp.reviveTickets ?? 0,
-          knockedDown: sp.knockedDown,
-          invulnTimer: sp.invulnTimer,
-          hitFlashTimer: 0,
+          knockedDown: !!sp.knockedDown,
+          invulnTimer: sp.invulnTimer ?? 0,
+          hitFlashTimer: sp.hitFlashTimer ?? 0,
           dmgMult: 1,
           cdMult: 1,
           speedMult: 1,
           ultGainMult: 1,
           coinMult: 1,
           pendingBuffChoices: [],
-          buffCount: sp.buffCount,
-          dashTimer: 0,
+          buffCount: sp.buffCount ?? 0,
+          dashTimer: sp.dashTimer ?? 0,
           dashCooldown: 0,
           dashDirX: sp.dirX,
           dashDirY: 0,
-          meleeTimer: 0,
+          meleeTimer: sp.meleeTimer ?? 0,
           meleeCooldown: 0,
           meleeSwingId: 0,
           meleeComboStep: 0,
           meleeAngle: 0,
           projCooldown: 0,
           ultType: sp.ultType,
-          ultActiveTimer: 0,
+          ultActiveTimer: sp.ultActiveTimer ?? 0,
           ultTickTimer: 0,
           scaleX: 1,
           scaleY: 1,
@@ -613,35 +620,36 @@ const localPeer = new LocalPeerManager({
         };
         state.players.push(lp);
       } else {
-        netPlayerTargets.set(sp.id, { x: sp.x, y: sp.y, z: sp.z, vx: sp.vx, vy: sp.vy });
+        netPlayerTargets.set(sp.id, { x: sp.x, y: sp.y, z: sp.z ?? 0, vx: sp.vx, vy: sp.vy });
         if (sp.id === localPeer.localPlayerId) {
-          // Reconcile local predicted player smoothly; snap if divergence > 60px
+          // Reconcile local predicted player smoothly; snap only if divergence > 115px
           const err = Math.hypot(sp.x - lp.x, sp.y - lp.y);
-          if (err > 60) {
+          if (err > 115) {
             lp.x = sp.x;
             lp.y = sp.y;
           }
-          lp.z = sp.z;
+          lp.z = sp.z ?? 0;
         } else {
           lp.dirX = sp.dirX;
-          if (sp.dirY !== undefined) lp.dirY = sp.dirY;
+          lp.dirY = sp.dirY ?? 0;
           lp.animTime = sp.animTime;
         }
         lp.vx = sp.vx;
         lp.vy = sp.vy;
-        lp.invulnTimer = sp.invulnTimer;
-        if (sp.ultActiveTimer !== undefined) lp.ultActiveTimer = sp.ultActiveTimer;
-        if (sp.meleeTimer !== undefined) lp.meleeTimer = sp.meleeTimer;
-        if (sp.dashTimer !== undefined) lp.dashTimer = sp.dashTimer;
-        if (sp.hitFlashTimer !== undefined) lp.hitFlashTimer = sp.hitFlashTimer;
+        lp.invulnTimer = sp.invulnTimer ?? 0;
+        lp.ultActiveTimer = sp.ultActiveTimer ?? 0;
+        lp.meleeTimer = sp.meleeTimer ?? 0;
+        lp.dashTimer = sp.dashTimer ?? 0;
+        lp.hitFlashTimer = sp.hitFlashTimer ?? 0;
         lp.stunKind = sp.stunKind;
         lp.stunVisualTimer = sp.stunVisualTimer ?? 0;
         lp.hp = sp.hp;
         lp.maxHp = sp.maxHp;
         lp.ult = sp.ult;
         lp.coins = sp.coins;
-        if (sp.reviveTickets !== undefined) lp.reviveTickets = sp.reviveTickets;
-        lp.knockedDown = sp.knockedDown;
+        lp.reviveTickets = sp.reviveTickets ?? 0;
+        lp.knockedDown = !!sp.knockedDown;
+        lp.buffCount = sp.buffCount ?? 0;
         lp.ultType = sp.ultType;
         if (sp.heroId) {
           lp.heroId = sp.heroId;
@@ -654,14 +662,14 @@ const localPeer = new LocalPeerManager({
           lp.unlockedElements = lp.unlockedElements || {};
           lp.unlockedElements[sp.elem] = Math.max(lp.unlockedElements[sp.elem] || 0, sp.elemLv || 1);
         }
-        if (sp.basicLv !== undefined) lp.basicUpgradeLv = sp.basicLv;
-        if (sp.pecutLv !== undefined) lp.pecutUpgradeLv = sp.pecutLv;
-        if (sp.ultLv !== undefined) lp.ultUpgradeLv = sp.ultLv;
+        lp.basicUpgradeLv = sp.basicLv ?? 0;
+        lp.pecutUpgradeLv = sp.pecutLv ?? 0;
+        lp.ultUpgradeLv = sp.ultLv ?? 0;
       }
     }
 
-    // Sync enemies from host snapshot
-    if (snap.enemies) {
+    // Sync enemies from host snapshot (reset cleanly when wave clears)
+    if (snap.enemies && snap.enemies.length > 0) {
       const seenIds = new Set<number>();
       for (const se of snap.enemies) {
         seenIds.add(se.id);
@@ -720,93 +728,88 @@ const localPeer = new LocalPeerManager({
         }
       }
       state.enemies = state.enemies.filter((e) => seenIds.has(e.id));
+    } else {
+      state.enemies = [];
+      netEnemyTargets.clear();
     }
 
-    // Sync projectiles from host snapshot
-    if (snap.projectiles) {
-      state.projectiles = snap.projectiles.map((pr, idx) => ({
-        id: idx + 1,
-        ownerId: 'host',
-        x: pr.x,
-        y: pr.y,
-        vx: 0,
-        vy: 0,
-        angle: pr.angle ?? 0,
-        spin: pr.spin ?? 0,
-        radius: pr.radius,
-        damage: 0,
-        life: 0.5,
-        maxLife: 0.5,
-        color: pr.color,
-        fromPlayer: true,
-        pierceLeft: 1,
-        hitIds: [],
-        kind: pr.kind as ProjectileState['kind'],
-      }));
-    }
+    // Sync projectiles, crates, pickups, hazards & slashes (default to [] when omitted)
+    state.projectiles = (snap.projectiles || []).map((pr, idx) => ({
+      id: idx + 1,
+      ownerId: 'host',
+      x: pr.x,
+      y: pr.y,
+      vx: 0,
+      vy: 0,
+      angle: pr.angle ?? 0,
+      spin: pr.spin ?? 0,
+      radius: pr.radius,
+      damage: 0,
+      life: 0.5,
+      maxLife: 0.5,
+      color: pr.color,
+      fromPlayer: true,
+      pierceLeft: 1,
+      hitIds: [],
+      kind: pr.kind as ProjectileState['kind'],
+    }));
 
-    // Sync crates (including Kendi Emas!), pickups, hazards & slashes for full multi-screen parity
-    if (snap.crates) {
-      state.crates = snap.crates.map((c) => ({
-        id: c.id,
-        x: c.x,
-        y: c.y,
-        z: c.z ?? 0,
-        vz: 0,
-        hp: c.hp,
-        maxHp: c.maxHp,
-        radius: c.style === 'gold_kendi' ? 20 : 18,
-        hitFlashTimer: 0,
-        lastHitSwingId: -1,
-        style: c.style,
-        bobPhase: c.bobPhase ?? 0,
-      }));
-    }
-    if (snap.pickups) {
-      state.pickups = snap.pickups.map((pk) => ({
-        id: pk.id,
-        kind: pk.kind as any,
-        x: pk.x,
-        y: pk.y,
-        z: pk.z,
-        vx: 0,
-        vy: 0,
-        vz: 0,
-        radius: 12,
-        life: 10,
-        bobPhase: pk.bobPhase,
-      }));
-    }
-    if (snap.hazards) {
-      state.hazards = snap.hazards.map((hz) => ({
-        id: hz.id,
-        kind: hz.kind as any,
-        x: hz.x,
-        y: hz.y,
-        radius: hz.radius,
-        delay: hz.delay,
-        maxDelay: hz.maxDelay,
-        damage: 0,
-        detonated: hz.detonated,
-        flashTimer: hz.flashTimer,
-      }));
-    }
-    if (snap.slashes) {
-      state.slashes = snap.slashes.map((sl) => ({
-        x: sl.x,
-        y: sl.y,
-        angle: sl.angle,
-        color: sl.color,
-        stripeColor: sl.stripeColor,
-        life: sl.life,
-        maxLife: sl.maxLife,
-        comboStep: sl.comboStep,
-        heroId: sl.heroId,
-        slashStyle: sl.slashStyle,
-        element: sl.element,
-        elementLevel: sl.elementLevel,
-      }));
-    }
+    state.crates = (snap.crates || []).map((c) => ({
+      id: c.id,
+      x: c.x,
+      y: c.y,
+      z: c.z ?? 0,
+      vz: 0,
+      hp: c.hp,
+      maxHp: c.maxHp,
+      radius: c.style === 'gold_kendi' ? 20 : 18,
+      hitFlashTimer: 0,
+      lastHitSwingId: -1,
+      style: c.style,
+      bobPhase: c.bobPhase ?? 0,
+    }));
+
+    state.pickups = (snap.pickups || []).map((pk) => ({
+      id: pk.id,
+      kind: pk.kind as any,
+      x: pk.x,
+      y: pk.y,
+      z: pk.z,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      radius: 12,
+      life: 10,
+      bobPhase: pk.bobPhase,
+    }));
+
+    state.hazards = (snap.hazards || []).map((hz) => ({
+      id: hz.id,
+      kind: hz.kind as any,
+      x: hz.x,
+      y: hz.y,
+      radius: hz.radius,
+      delay: hz.delay,
+      maxDelay: hz.maxDelay,
+      damage: 0,
+      detonated: hz.detonated,
+      flashTimer: hz.flashTimer,
+    }));
+
+    state.slashes = (snap.slashes || []).map((sl) => ({
+      x: sl.x,
+      y: sl.y,
+      angle: sl.angle,
+      color: sl.color,
+      stripeColor: sl.stripeColor,
+      life: sl.life,
+      maxLife: sl.maxLife,
+      comboStep: sl.comboStep,
+      heroId: sl.heroId,
+      slashStyle: sl.slashStyle,
+      element: sl.element,
+      elementLevel: sl.elementLevel,
+    }));
 
     // Sound queue
     if (snap.sounds.length > 0) {
@@ -1053,6 +1056,22 @@ function renderLobbyRoster(
         ? 'MENUNGGU STICK HP GABUNG...'
         : 'MULAI MABAR SURVIVAL ➔';
 
+    if (btHostReadyBar) {
+      const showBtHostBar = selectedConnMode === 'bluetooth' && localPeer.connected && isHost;
+      btHostReadyBar.classList.toggle('hidden', !showBtHostBar);
+      if (showBtHostBar && btHostReadyTitle) {
+        const devLabel = localPeer.hostDeviceName || getCurrentDeviceName();
+        btHostReadyTitle.textContent = `🟢 ROOM AKTIF: 📱 ${devLabel} (${fighters.length}/5 Pemain) — Teman tinggal klik JOIN di daftar perangkat!`;
+      }
+      if (btnBtStartMabar) {
+        btnBtStartMabar.disabled = isMonitorHost && fighters.length === 0;
+        btnBtStartMabar.textContent =
+          isMonitorHost && fighters.length === 0
+            ? 'MENUNGGU STICK HP GABUNG...'
+            : 'MULAI MABAR SURVIVAL ➔';
+      }
+    }
+
     if (labelHostModeEl) {
       labelHostModeEl.textContent = isMonitorHost
         ? '👑 HOST MONITOR (LAYAR UTAMA)'
@@ -1061,6 +1080,7 @@ function renderLobbyRoster(
   } else {
     hostCodeWrap.classList.add('hidden');
     btnStartMabar.classList.add('hidden');
+    btHostReadyBar?.classList.add('hidden');
   }
 
   lobbyPlayerCountEl.textContent = `${fighters.length}/5`;
@@ -1089,13 +1109,13 @@ let selectedConnMode: 'wifi' | 'bluetooth' = 'wifi';
 
 function refreshLobbyGuideText(style: 'normal' | 'coop' | 'monitor'): void {
   if (selectedConnMode === 'bluetooth') {
-    hotspotGuideTitle.textContent = '🔵 Cara Mabar Bluetooth (Buat Nama Perangkat & Gabung Langsung):';
+    hotspotGuideTitle.textContent = '🔵 Mabar Bluetooth Instant (Ala Two Guys & Zombies • 0 Kode Room):';
     hotspotGuideStep1.innerHTML =
-      '1. Buat <b>📱 NAMA PERANGKAT KAMU</b> di bawah (contoh: <code>HP Bima</code> atau <code>Laptop Nabil</code>).';
+      '1. Untuk offline 0 kuota: hubungkan HP lewat <b>Bluetooth Tethering (PAN)</b> atau <b>Hotspot HP</b> (buka alamat IP lokal Host di browser).';
     hotspotGuideStep2.innerHTML =
-      '2. Host tekan <b>🔵 BUAT ROOM BLUETOOTH</b> agar perangkatnya muncul di radar teman.';
+      '2. 1 orang klik <b>🔵 BUAT ROOM BLUETOOTH</b> — perangkat otomatis muncul di radar tanpa kode room!';
     hotspotGuideStep3.innerHTML =
-      '3. Teman tinggal klik nama perangkat Host di <b>Radar</b> atau ketik <b>Nama Perangkat Host</b> lalu tekan <b>🤝 GABUNG</b>!';
+      '3. Teman tinggal klik tombol hijau <b>JOIN ➔</b> di daftar perangkat (atau pakai jalur <b>P2P Online</b> jika main jarak jauh)!';
     return;
   }
   if (style === 'monitor') {
@@ -1242,23 +1262,29 @@ function renderRecentBtDevices(): void {
 
 const discoveredBtDevices: DiscoveredBtDevice[] = [];
 let btRadarInterval: number | null = null;
+let btRadarScanning = false;
 
 function stopBtRadarAutoRefresh(): void {
   if (btRadarInterval !== null) {
     window.clearInterval(btRadarInterval);
     btRadarInterval = null;
   }
+  localPeer.stopLocalRoomSubscription();
 }
 
 function startBtRadarAutoRefresh(): void {
   stopBtRadarAutoRefresh();
+  localPeer.subscribeLocalRoomUpdates((rooms) => {
+    if (!lobbyOpen || selectedConnMode !== 'bluetooth') return;
+    renderDiscoveredRooms(rooms);
+  });
   btRadarInterval = window.setInterval(() => {
     if (!lobbyOpen || selectedConnMode !== 'bluetooth' || localPeer.connected) {
       if (!lobbyOpen || selectedConnMode !== 'bluetooth') stopBtRadarAutoRefresh();
       return;
     }
     void runBluetoothRadarScan();
-  }, 2500);
+  }, 4500);
 }
 
 function renderBluetoothDeviceList(): void {
@@ -1302,20 +1328,11 @@ function renderBluetoothDeviceList(): void {
   }
 }
 
-async function runBluetoothRadarScan(): Promise<void> {
-  if (btRadarDotEl) btRadarDotEl.classList.add('scanning');
-  if (btRadarStatusEl) btRadarStatusEl.textContent = 'Memindai Room Bluetooth & Perangkat sekitar...';
-
-  const rooms = await localPeer.discoverLocalRooms();
-  renderRecentBtDevices();
-  renderBluetoothDeviceList();
-
-  if (btRadarDotEl) btRadarDotEl.classList.remove('scanning');
-
+function renderDiscoveredRooms(rooms: DiscoveredRoom[]): void {
   if (btRoomListEl) {
     if (rooms.length === 0) {
       btRoomListEl.innerHTML =
-        '<div class="bt-discovery-empty">Belum ada Room lokal terdeteksi otomatis. Jika main Online/PeerJS, ketik <b>Nama Perangkat Host</b> di atas lalu klik <b>🤝 GABUNG</b>!</div>';
+        '<div class="bt-discovery-empty">Menunggu Host menekan <b>🔵 BUAT ROOM BLUETOOTH</b>... Begitu aktif, nama perangkat langsung muncul dan tinggal klik <b>JOIN ➔</b>!</div>';
     } else {
       btRoomListEl.innerHTML = '';
       for (const rm of rooms) {
@@ -1325,24 +1342,26 @@ async function runBluetoothRadarScan(): Promise<void> {
         const meta = document.createElement('div');
         meta.className = 'bt-room-meta';
         const icon = rm.connType === 'bluetooth' ? '🔵' : '📶';
-        const primaryTitle = rm.deviceName || rm.hostName;
+        const primaryTitle = rm.deviceName || rm.hostName || 'Perangkat Mabar';
         const title = document.createElement('strong');
         title.textContent = `${icon} 📱 ${primaryTitle}`;
         const sub = document.createElement('small');
-        sub.textContent = `Host: ${rm.hostName} • Room [${rm.code}] • ${rm.playerCount}/${rm.maxPlayers} Pemain`;
+        const viaLabel = rm.peerId ? 'Bluetooth P2P' : 'LAN / PAN';
+        sub.textContent = `Host: ${rm.hostName} • ${rm.playerCount}/${rm.maxPlayers} Pemain • ${viaLabel}`;
         meta.appendChild(title);
         meta.appendChild(sub);
 
         const joinBtn = document.createElement('button');
-        joinBtn.className = 'secondary-btn mini-btn';
-        joinBtn.textContent = 'GABUNG ➔';
+        joinBtn.type = 'button';
+        joinBtn.className = 'secondary-btn mini-btn bt-join-now-btn';
+        joinBtn.textContent = 'JOIN ➔';
         joinBtn.addEventListener('click', () => {
           audio.unlock();
           triggerAutoFullscreenIfEnabled();
           if (rm.deviceName) saveRecentBtDevice(rm.deviceName);
-          if (inputRoomCode) inputRoomCode.value = rm.code;
-          localPeer.joinRoom(
-            rm.code,
+          if (inputRoomCode && rm.code) inputRoomCode.value = rm.code;
+          localPeer.joinDiscoveredRoom(
+            rm,
             selectedJoinRole,
             playerName,
             selectedPalette,
@@ -1362,9 +1381,33 @@ async function runBluetoothRadarScan(): Promise<void> {
   if (btRadarStatusEl) {
     btRadarStatusEl.textContent =
       rooms.length > 0
-        ? `✅ Ditemukan ${rooms.length} Perangkat/Room & ${padCount + discoveredBtDevices.length} Bluetooth`
-        : `Radar aktif (${padCount + discoveredBtDevices.length} perangkat terdeteksi — siap cari/gabung by Nama Perangkat)`;
+        ? `✅ Ditemukan ${rooms.length} Perangkat Aktif — Tinggal klik JOIN ➔!`
+        : `Radar otomatis mencari Room Bluetooth (${padCount + discoveredBtDevices.length} perangkat terdeteksi)...`;
   }
+}
+
+async function runBluetoothRadarScan(): Promise<void> {
+  if (btRadarScanning) return;
+  btRadarScanning = true;
+  if (btRadarDotEl) btRadarDotEl.classList.add('scanning');
+  if (btRadarStatusEl) btRadarStatusEl.textContent = 'Memindai perangkat & Room Bluetooth...';
+
+  try {
+    const rooms = await localPeer.discoverBluetoothRooms(loadRecentBtDevices());
+    renderRecentBtDevices();
+    renderBluetoothDeviceList();
+    renderDiscoveredRooms(rooms);
+  } finally {
+    btRadarScanning = false;
+    if (btRadarDotEl) btRadarDotEl.classList.remove('scanning');
+  }
+}
+
+function syncJoinRoleButtons(): void {
+  btnRoleCoop?.classList.toggle('active', selectedJoinRole === 'coop');
+  btnRoleStick?.classList.toggle('active', selectedJoinRole === 'stick');
+  btRoleCoopBtn?.classList.toggle('active', selectedJoinRole === 'coop');
+  btRoleStickBtn?.classList.toggle('active', selectedJoinRole === 'stick');
 }
 
 function setConnectionMode(mode: 'wifi' | 'bluetooth'): void {
@@ -1372,6 +1415,8 @@ function setConnectionMode(mode: 'wifi' | 'bluetooth'): void {
   connModeWifiBtn?.classList.toggle('active', mode === 'wifi');
   connModeBtBtn?.classList.toggle('active', mode === 'bluetooth');
   btP2pPanel?.classList.toggle('hidden', mode !== 'bluetooth');
+  wifiLobbyActionsRow?.classList.toggle('hidden', mode === 'bluetooth');
+  syncJoinRoleButtons();
   refreshLobbyGuideText(selectedHostRole);
   if (mode === 'bluetooth') {
     void refreshBluetoothLanHint();
@@ -1379,6 +1424,7 @@ function setConnectionMode(mode: 'wifi' | 'bluetooth'): void {
     startBtRadarAutoRefresh();
   } else {
     stopBtRadarAutoRefresh();
+    btHostReadyBar?.classList.add('hidden');
   }
 }
 
@@ -1413,21 +1459,51 @@ btnBtCreateRoom?.addEventListener('click', () => {
   audio.unlock();
   triggerAutoFullscreenIfEnabled();
   localPeer.gameMode = 'survival';
-  const myDev = getCurrentDeviceName();
-  const code = localPeer.createRoom(
+  localPeer.createRoom(
     selectedHostRole,
     playerName,
     selectedPalette,
     selectedHeroId,
     'bluetooth',
-    myDev
+    getCurrentDeviceName()
   );
+  const myDev = getCurrentDeviceName();
   if (btRadarStatusEl) {
-    btRadarStatusEl.textContent = `📡 Room Bluetooth "${myDev}" [${code}] aktif! Teman tinggal cari/ketik nama perangkatmu.`;
+    btRadarStatusEl.textContent = `📡 Room Bluetooth "${myDev}" aktif! Teman tinggal klik JOIN ➔ di radar.`;
   }
   window.setTimeout(() => {
     void runBluetoothRadarScan();
   }, 450);
+});
+
+btnBtStartMabar?.addEventListener('click', () => {
+  audio.unlock();
+  triggerAutoFullscreenIfEnabled();
+  localPeer.sendStartGame();
+});
+
+btnBtCloseRoom?.addEventListener('click', () => {
+  audio.unlock();
+  localPeer.disconnect();
+  renderLobbyRoster('', [], 'p1', false);
+  void runBluetoothRadarScan();
+});
+
+btRoleCoopBtn?.addEventListener('click', () => {
+  selectedJoinRole = 'coop';
+  syncJoinRoleButtons();
+  if (localPeer.connected && !localPeer.isHost) {
+    localPeer.sendSetRole('coop');
+    setStickMode(false);
+  }
+});
+
+btRoleStickBtn?.addEventListener('click', () => {
+  selectedJoinRole = 'stick';
+  syncJoinRoleButtons();
+  if (localPeer.connected && !localPeer.isHost) {
+    localPeer.sendSetRole('stick');
+  }
 });
 
 btnBtJoinDevice?.addEventListener('click', () => {
@@ -1562,8 +1638,7 @@ localStyleMonitorBtn?.addEventListener('click', () => {
 
 btnRoleCoop?.addEventListener('click', () => {
   selectedJoinRole = 'coop';
-  btnRoleCoop.classList.add('active');
-  btnRoleStick.classList.remove('active');
+  syncJoinRoleButtons();
   if (localPeer.connected && !localPeer.isHost) {
     localPeer.sendSetRole('coop');
     setStickMode(false);
@@ -1572,8 +1647,7 @@ btnRoleCoop?.addEventListener('click', () => {
 
 btnRoleStick?.addEventListener('click', () => {
   selectedJoinRole = 'stick';
-  btnRoleStick.classList.add('active');
-  btnRoleCoop.classList.remove('active');
+  syncJoinRoleButtons();
   if (localPeer.connected && !localPeer.isHost) {
     localPeer.sendSetRole('stick');
   }
@@ -2969,6 +3043,7 @@ function openLobby(): void {
   lobbyOverlay.classList.remove('hidden');
   selectHero(selectedHeroId);
   setLocalPlayStyle(selectedHostRole);
+  setConnectionMode(selectedConnMode);
   renderLobbyRoster(localPeer.roomCode, localPeer.lobbyPlayers, localPeer.localPlayerId, localPeer.isHost);
 }
 
@@ -3600,7 +3675,7 @@ function frame(now: number): void {
               const clamped = Math.min(1, len);
               const nx = (ix / len) * clamped;
               const ny = (iy / len) * clamped;
-              const predSpeed = 240 * (lp.speedMult || 1);
+              const predSpeed = (getHeroDef(lp.heroId).moveSpeed || 240) * (lp.speedMult || 1);
               lp.x = Math.max(24, Math.min((state.arenaWidth || VIRTUAL_WIDTH) - 24, lp.x + nx * predSpeed * FIXED_DT));
               lp.y = Math.max(96, Math.min(VIRTUAL_HEIGHT - 28, lp.y + ny * predSpeed * FIXED_DT));
               lp.dirX = nx >= 0 ? 1 : -1;
@@ -3611,28 +3686,36 @@ function frame(now: number): void {
             }
             const target = netPlayerTargets.get(lp.id);
             if (target) {
-              lp.x += (target.x - lp.x) * 0.35;
-              lp.y += (target.y - lp.y) * 0.35;
+              const dx = target.x - lp.x;
+              const dy = target.y - lp.y;
+              const err = Math.hypot(dx, dy);
+              const pull = err > 55 ? 0.35 : 0.14;
+              lp.x += dx * pull;
+              lp.y += dy * pull;
               lp.z += (target.z - lp.z) * 0.5;
             }
           }
 
-          // Smooth 60 FPS interpolation for remote players and enemies
+          // Smooth 60 FPS exponential interpolation for remote players & enemies (silky even at 20Hz BT)
+          const rpAlpha = 1 - Math.exp(-16 * FIXED_DT);
           for (const rp of state.players) {
             if (rp.id === localPeer.localPlayerId) continue;
             const target = netPlayerTargets.get(rp.id);
             if (target) {
-              rp.x += (target.x - rp.x) * 0.55;
-              rp.y += (target.y - rp.y) * 0.55;
-              rp.z += (target.z - rp.z) * 0.55;
+              const tx = target.x + Math.max(-14, Math.min(14, target.vx * FIXED_DT * 0.45));
+              const ty = target.y + Math.max(-10, Math.min(10, target.vy * FIXED_DT * 0.45));
+              rp.x += (tx - rp.x) * rpAlpha;
+              rp.y += (ty - rp.y) * rpAlpha;
+              rp.z += (target.z - rp.z) * rpAlpha;
             }
           }
+          const enAlpha = 1 - Math.exp(-15 * FIXED_DT);
           for (const re of state.enemies) {
             const target = netEnemyTargets.get(re.id);
             if (target) {
               const distMoved = Math.hypot(target.x - re.x, target.y - re.y);
-              re.x += (target.x - re.x) * 0.55;
-              re.y += (target.y - re.y) * 0.55;
+              re.x += (target.x - re.x) * enAlpha;
+              re.y += (target.y - re.y) * enAlpha;
               re.animTime += FIXED_DT * (distMoved > 0.4 ? 11 : 3);
             }
           }

@@ -33,7 +33,7 @@ export interface PlayerCompactRow {
   heroId?: HeroId;
   x: number;
   y: number;
-  z: number;
+  z?: number;
   vx: number;
   vy: number;
   dirX: number;
@@ -46,10 +46,10 @@ export interface PlayerCompactRow {
   coins: number;
   reviveTickets?: number;
   animTime: number;
-  knockedDown: boolean;
+  knockedDown?: boolean;
   ultType?: UltType;
-  buffCount: number;
-  invulnTimer: number;
+  buffCount?: number;
+  invulnTimer?: number;
   basicLv?: number;
   pecutLv?: number;
   ultLv?: number;
@@ -166,68 +166,90 @@ export type NetMessage =
   | { t: 'shop_result'; ok: boolean; message: string }
   | { t: 'ping'; timestamp: number }
   | { t: 'pong'; timestamp: number }
+  | { t: 'probe' }
+  | {
+      t: 'probe_reply';
+      roomCode: string;
+      hostName: string;
+      deviceName: string;
+      playerCount: number;
+      maxPlayers: number;
+      connType: 'bluetooth' | 'wifi';
+      hostRole: MabarRole;
+      peerId?: string;
+    }
   | { t: 'toast'; message: string };
 
 /**
- * Compact snapshot packer for 60 FPS local game replication
+ * Compact snapshot packer for 60 FPS local / Bluetooth game replication
  */
 export function packGameSnapshot(state: GameState, seq: number): CompactGameSnapshot {
   const surv = state.survival;
-  const players: PlayerCompactRow[] = state.players.map((p) => ({
-    id: p.id,
-    name: p.name,
-    pal: p.paletteIndex,
-    heroId: p.heroId,
-    x: Math.round(p.x * 10) / 10,
-    y: Math.round(p.y * 10) / 10,
-    z: Math.round(p.z * 10) / 10,
-    vx: Math.round(p.vx),
-    vy: Math.round(p.vy),
-    dirX: Math.round(p.dirX * 100) / 100,
-    dirY: Math.round(p.dirY * 100) / 100,
-    hp: Math.ceil(p.hp),
-    maxHp: p.maxHp,
-    ult: Math.floor(p.ult),
-    maxUlt: p.maxUlt,
-    ultActiveTimer: p.ultActiveTimer > 0 ? Math.round(p.ultActiveTimer * 100) / 100 : 0,
-    coins: p.coins,
-    reviveTickets: p.reviveTickets,
-    animTime: Math.round(p.animTime * 100) / 100,
-    knockedDown: p.knockedDown,
-    ultType: p.ultType,
-    buffCount: p.buffCount,
-    invulnTimer: Math.round(p.invulnTimer * 10) / 10,
-    basicLv: p.basicUpgradeLv || 0,
-    pecutLv: p.pecutUpgradeLv || 0,
-    ultLv: p.ultUpgradeLv || 0,
-    elem: p.slashElement,
-    elemLv: p.slashElementLevel,
-    meleeTimer: p.meleeTimer > 0 ? Math.round(p.meleeTimer * 100) / 100 : 0,
-    dashTimer: p.dashTimer > 0 ? Math.round(p.dashTimer * 100) / 100 : 0,
-    hitFlashTimer: p.hitFlashTimer > 0 ? Math.round(p.hitFlashTimer * 100) / 100 : 0,
-    stunKind: p.stunVisualTimer && p.stunVisualTimer > 0 ? p.stunKind : undefined,
-    stunVisualTimer: p.stunVisualTimer && p.stunVisualTimer > 0 ? Math.round(p.stunVisualTimer * 100) / 100 : 0,
-  }));
+  const players: PlayerCompactRow[] = state.players.map((p) => {
+    const row: PlayerCompactRow = {
+      id: p.id,
+      name: p.name,
+      pal: p.paletteIndex,
+      heroId: p.heroId,
+      x: Math.round(p.x),
+      y: Math.round(p.y),
+      vx: Math.round(p.vx),
+      vy: Math.round(p.vy),
+      dirX: Math.round(p.dirX * 100) / 100,
+      hp: Math.ceil(p.hp),
+      maxHp: p.maxHp,
+      ult: Math.floor(p.ult),
+      maxUlt: p.maxUlt,
+      coins: p.coins,
+      animTime: Math.round(p.animTime * 100) / 100,
+      ultType: p.ultType,
+      elem: p.slashElement,
+      elemLv: p.slashElementLevel,
+    };
+    if (p.z > 0.5) row.z = Math.round(p.z);
+    if (Math.abs(p.dirY || 0) > 0.01) row.dirY = Math.round((p.dirY || 0) * 100) / 100;
+    if (p.ultActiveTimer > 0) row.ultActiveTimer = Math.round(p.ultActiveTimer * 100) / 100;
+    if ((p.reviveTickets || 0) > 0) row.reviveTickets = p.reviveTickets;
+    if (p.knockedDown) row.knockedDown = true;
+    if (p.buffCount > 0) row.buffCount = p.buffCount;
+    if (p.invulnTimer > 0.05) row.invulnTimer = Math.round(p.invulnTimer * 10) / 10;
+    if ((p.basicUpgradeLv || 0) > 0) row.basicLv = p.basicUpgradeLv;
+    if ((p.pecutUpgradeLv || 0) > 0) row.pecutLv = p.pecutUpgradeLv;
+    if ((p.ultUpgradeLv || 0) > 0) row.ultLv = p.ultUpgradeLv;
+    if (p.meleeTimer > 0) row.meleeTimer = Math.round(p.meleeTimer * 100) / 100;
+    if (p.dashTimer > 0) row.dashTimer = Math.round(p.dashTimer * 100) / 100;
+    if (p.hitFlashTimer > 0) row.hitFlashTimer = Math.round(p.hitFlashTimer * 100) / 100;
+    if (p.stunVisualTimer && p.stunVisualTimer > 0) {
+      row.stunKind = p.stunKind;
+      row.stunVisualTimer = Math.round(p.stunVisualTimer * 100) / 100;
+    }
+    return row;
+  });
 
-  const enemies: EnemyCompactRow[] = state.enemies.map((e) => ({
-    id: e.id,
-    kind: e.kind,
-    x: Math.round(e.x * 10) / 10,
-    y: Math.round(e.y * 10) / 10,
-    z: e.z > 0 ? Math.round(e.z) : 0,
-    hp: Math.ceil(e.hp),
-    maxHp: e.maxHp,
-    dirX: e.dirX,
-    aiState: e.aiState,
-    hitFlash: e.hitFlashTimer > 0 ? 1 : 0,
-    stun: e.stunTimer > 0 ? (e.stunKind === 'freeze' ? 3 : e.stunKind === 'electric' ? 2 : 1) : 0,
-  }));
+  const enemies: EnemyCompactRow[] = state.enemies.map((e) => {
+    const row: EnemyCompactRow = {
+      id: e.id,
+      kind: e.kind,
+      x: Math.round(e.x),
+      y: Math.round(e.y),
+      hp: Math.ceil(e.hp),
+      maxHp: e.maxHp,
+      dirX: e.dirX,
+      aiState: e.aiState,
+    };
+    if (e.z > 0.5) row.z = Math.round(e.z);
+    if (e.hitFlashTimer > 0) row.hitFlash = 1;
+    if (e.stunTimer > 0) {
+      row.stun = e.stunKind === 'freeze' ? 3 : e.stunKind === 'electric' ? 2 : 1;
+    }
+    return row;
+  });
 
   const projectiles = state.projectiles.map((pr) => ({
     x: Math.round(pr.x),
     y: Math.round(pr.y),
-    angle: Math.round(pr.angle * 100) / 100,
-    spin: pr.spin ? Math.round(pr.spin * 100) / 100 : 0,
+    ...(pr.angle ? { angle: Math.round(pr.angle * 100) / 100 } : {}),
+    ...(pr.spin ? { spin: Math.round(pr.spin * 100) / 100 } : {}),
     kind: pr.kind || 'slash',
     color: pr.color,
     radius: pr.radius,
@@ -237,11 +259,11 @@ export function packGameSnapshot(state: GameState, seq: number): CompactGameSnap
     id: c.id,
     x: Math.round(c.x),
     y: Math.round(c.y),
-    z: c.z ? Math.round(c.z) : 0,
+    ...(c.z ? { z: Math.round(c.z) } : {}),
     hp: Math.ceil(c.hp),
     maxHp: c.maxHp,
     style: c.style,
-    bobPhase: c.bobPhase ? Math.round(c.bobPhase * 100) / 100 : 0,
+    ...(c.bobPhase ? { bobPhase: Math.round(c.bobPhase * 100) / 100 } : {}),
   }));
 
   const pickups = state.pickups.map((pk) => ({
@@ -282,7 +304,7 @@ export function packGameSnapshot(state: GameState, seq: number): CompactGameSnap
 
   const sounds = [...state.soundQueue];
 
-  return {
+  const out: CompactGameSnapshot = {
     t: 'snap',
     seq,
     time: Math.round(state.time * 100) / 100,
@@ -294,7 +316,6 @@ export function packGameSnapshot(state: GameState, seq: number): CompactGameSnap
     waveEvent: surv?.waveEvent,
     phase: surv?.phase || 'wave',
     intermissionTimer: surv ? Math.ceil(surv.intermissionTimer) : 0,
-    laneWarnTimer: surv?.laneWarnTimer && surv.laneWarnTimer > 0 ? Math.round(surv.laneWarnTimer * 10) / 10 : 0,
     koCount: state.koCount,
     core: {
       x: surv ? Math.round(surv.core.x) : 445,
@@ -312,15 +333,23 @@ export function packGameSnapshot(state: GameState, seq: number): CompactGameSnap
       level: b.level,
     })),
     players,
-    enemies,
-    projectiles,
-    crates,
-    pickups,
-    hazards,
-    slashes,
     sounds,
     shakeIntensity: state.shakeIntensity,
-    hitstopTimer: state.hitstopTimer > 0 ? Math.round(state.hitstopTimer * 1000) / 1000 : 0,
-    comboUlt: state.comboUlt,
   };
+
+  if (surv?.laneWarnTimer && surv.laneWarnTimer > 0) {
+    out.laneWarnTimer = Math.round(surv.laneWarnTimer * 10) / 10;
+  }
+  if (state.hitstopTimer > 0) {
+    out.hitstopTimer = Math.round(state.hitstopTimer * 1000) / 1000;
+  }
+  if (state.comboUlt) out.comboUlt = state.comboUlt;
+  if (enemies.length > 0) out.enemies = enemies;
+  if (projectiles.length > 0) out.projectiles = projectiles;
+  if (crates.length > 0) out.crates = crates;
+  if (pickups.length > 0) out.pickups = pickups;
+  if (hazards.length > 0) out.hazards = hazards;
+  if (slashes.length > 0) out.slashes = slashes;
+
+  return out;
 }
