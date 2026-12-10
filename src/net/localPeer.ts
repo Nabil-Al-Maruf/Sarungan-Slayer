@@ -710,14 +710,19 @@ export class LocalPeerManager {
     sendReply: (msg: NetMessage) => void
   ): void {
     if (msg.t === 'join') {
+      const maxPlayers = this.gameMode === 'survival' ? 5 : 6;
       const usedIds = new Set(this.lobbyPlayers.map((p) => p.id));
-      let nextId = 'p2';
-      for (let i = 2; i <= 6; i++) {
+      let nextId = '';
+      for (let i = 1; i <= maxPlayers; i++) {
         const candidate = `p${i}`;
         if (!usedIds.has(candidate)) {
           nextId = candidate;
           break;
         }
+      }
+      if (!nextId) {
+        sendReply({ t: 'toast', message: `Room penuh (maks ${maxPlayers} pemain).` });
+        return;
       }
 
       const newPlayer: LobbyPlayerInfo = {
@@ -741,6 +746,13 @@ export class LocalPeerManager {
       });
 
       this.broadcastLobbyUpdate();
+    } else if (msg.t === 'set_role') {
+      const playerId = getPlayerId();
+      const pl = this.lobbyPlayers.find((p) => p.id === playerId);
+      if (pl && !pl.isHost) {
+        pl.role = msg.role === 'stick' ? 'stick' : 'coop';
+        this.broadcastLobbyUpdate();
+      }
     } else if (msg.t === 'input') {
       const playerId = getPlayerId();
       if (playerId) {
@@ -927,6 +939,21 @@ export class LocalPeerManager {
     }
   }
 
+  public sendSetRole(role: 'coop' | 'stick'): void {
+    this.localRole = role;
+    const me = this.lobbyPlayers.find((p) => p.id === this.localPlayerId);
+    if (me && !me.isHost) {
+      me.role = role;
+    }
+
+    if (!this.connected || this.isHost) return;
+    if (this.transport === 'socket.io' && this.socket) {
+      this.socket.emit('set_role', { role });
+    } else {
+      this.sendToHost({ t: 'set_role', role });
+    }
+  }
+
   public addBot(heroId?: HeroId): void {
     if (!this.isHost) return;
     if (this.transport === 'socket.io' && this.socket) {
@@ -934,11 +961,11 @@ export class LocalPeerManager {
       return;
     }
 
-    // PeerJS fallback bot management
+    // PeerJS / Bluetooth fallback bot management
     const usedIds = new Set(this.lobbyPlayers.map((p) => p.id));
     let nextId = '';
-    let slotNum = 2;
-    for (let i = 2; i <= 6; i++) {
+    let slotNum = 1;
+    for (let i = 1; i <= 6; i++) {
       const candidate = `p${i}`;
       if (!usedIds.has(candidate)) {
         nextId = candidate;
@@ -1147,6 +1174,7 @@ export class LocalPeerManager {
     return {
       t: 'stick_snap',
       seq: snap.seq,
+      status: snap.status,
       x: pState.x,
       y: pState.y,
       hp: pState.hp,

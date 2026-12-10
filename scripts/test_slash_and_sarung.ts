@@ -20,6 +20,7 @@ import {
 } from '../src/core/comboUlt';
 import { packGameSnapshot } from '../src/net/protocol';
 import { decodeBluetoothSignal, encodeBluetoothSignal } from '../src/net/localPeer';
+import { drawComboUltArenaFinisher, drawComboUltCutIn } from '../src/render/comboUltCutin';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -1033,6 +1034,105 @@ console.log('\n=== TEST 22: 60 FPS Max Frame Rate Limiter ===');
   assert(fps120 >= 59 && fps120 <= 60, `120Hz display is capped cleanly to <= 60 FPS (${fps120})`);
   assert(fps144 >= 59 && fps144 <= 60, `144Hz display is capped cleanly to <= 60 FPS (${fps144})`);
   assert(fps60 >= 59 && fps60 <= 60, `60Hz display preserves full ~60 FPS without halving (${fps60})`);
+}
+
+console.log('\n=== TEST 23: Upgraded Combo Ult Cut-In/Finisher & Free Mixed-Role Mabar ===');
+{
+  const noop = () => {};
+  const gradStub = () => ({ addColorStop: noop });
+  const comboMockCtx = {
+    fillStyle: '#000',
+    strokeStyle: '#000',
+    lineWidth: 1,
+    lineCap: 'butt',
+    lineJoin: 'miter',
+    globalAlpha: 1,
+    globalCompositeOperation: 'source-over',
+    font: '10px sans-serif',
+    textAlign: 'left',
+    save: noop,
+    restore: noop,
+    clip: noop,
+    clearRect: noop,
+    translate: noop,
+    scale: noop,
+    rotate: noop,
+    beginPath: noop,
+    closePath: noop,
+    moveTo: noop,
+    lineTo: noop,
+    quadraticCurveTo: noop,
+    arc: noop,
+    ellipse: noop,
+    rect: noop,
+    roundRect: noop,
+    fill: noop,
+    stroke: noop,
+    fillRect: noop,
+    strokeRect: noop,
+    fillText: noop,
+    strokeText: noop,
+    setLineDash: noop,
+    drawImage: noop,
+    createLinearGradient: gradStub,
+    createRadialGradient: gradStub,
+    createPattern: () => null,
+  } as unknown as CanvasRenderingContext2D;
+
+  const sampleParticipants = [
+    { playerId: 'p1', name: 'Bima', heroId: 'bima' as const, paletteIndex: 0, element: 'badai' as const },
+    { playerId: 'p2', name: 'Clurit', heroId: 'mat_clurit' as const, paletteIndex: 1, element: 'petir' as const },
+    { playerId: 'p3', name: 'Bambang', heroId: 'bambang' as const, paletteIndex: 2, element: 'es' as const },
+    { playerId: 'p4', name: 'GusDimas', heroId: 'gus_dimas' as const, paletteIndex: 3, element: 'suci' as const },
+    { playerId: 'p5', name: 'MbakSri', heroId: 'mbak_sri' as const, paletteIndex: 5, element: 'daun' as const },
+  ];
+
+  const patterns = [
+    'storm_lightning',
+    'frost_shatter',
+    'inferno_vortex',
+    'sacred_dragon',
+    'emerald_cyclone',
+    'trinity_prism',
+    'quartet_cross',
+    'penta_shatter',
+  ] as const;
+
+  for (const pat of patterns) {
+    const tierCount = pat === 'trinity_prism' ? 3 : pat === 'quartet_cross' ? 4 : pat === 'penta_shatter' ? 5 : 2;
+    const parts = sampleParticipants.slice(0, tierCount);
+    const spec = resolveComboUltSpec(parts);
+    const stCombo = createSurvivalState(0, undefined, 'Bima', 'bima');
+    stCombo.comboUlt = {
+      ...spec,
+      visualPattern: pat,
+      elapsed: 0.45,
+      cutinDuration: 1.25,
+      totalDuration: 2.55,
+      impactApplied: false,
+      centerX: 480,
+      centerY: 270,
+    };
+    drawComboUltCutIn(comboMockCtx, stCombo);
+    stCombo.comboUlt.elapsed = 1.65;
+    stCombo.comboUlt.impactApplied = true;
+    drawComboUltArenaFinisher(comboMockCtx, stCombo);
+    assert(true, `drawComboUltCutIn & ArenaFinisher render cleanly for pattern: ${pat}`);
+  }
+
+  // Verify mixed-role Mabar (Stick + Layar Sendiri freely allowed & live-switchable)
+  const serverJs = fs.readFileSync(path.resolve('server.js'), 'utf-8');
+  const protoTs = fs.readFileSync(path.resolve('src/net/protocol.ts'), 'utf-8');
+  const peerTs = fs.readFileSync(path.resolve('src/net/localPeer.ts'), 'utf-8');
+  const htmlContent = fs.readFileSync(path.resolve('index.html'), 'utf-8');
+  const mainTs = fs.readFileSync(path.resolve('src/main.ts'), 'utf-8');
+
+  assert(serverJs.includes("socket.on('set_role'"), 'server.js handles live client set_role changes');
+  assert(serverJs.includes('for (let i = 1; i <= maxPlayers; i++)'), 'server.js starts fighter slots at p1 so Monitor hosts support full 5/6 fighters');
+  assert(protoTs.includes("t: 'set_role'") && protoTs.includes("status?: 'playing' | 'victory' | 'gameover'"), 'protocol.ts supports set_role and StickPersonalSnapshot.status');
+  assert(peerTs.includes('public sendSetRole(') && peerTs.includes("msg.t === 'set_role'"), 'localPeer.ts supports sendSetRole across transports');
+  assert(htmlContent.includes('id="btn-pause-switch-role"'), 'index.html exposes mid-game Stick <-> Layar role switch button');
+  assert(!mainTs.includes('btnRoleStick.click()') && !mainTs.includes('btnRoleCoop.click()'), 'setLocalPlayStyle does not override client join role selection');
 }
 
 console.log('\n=============================================');

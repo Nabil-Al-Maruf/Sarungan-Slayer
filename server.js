@@ -168,10 +168,11 @@ io.on('connection', (socket) => {
     }
 
     // Survival Co-op max 5 players; Brawl PvP max 6 players
+    // Start at i = 1 so when Host is 'monitor' (id='monitor'), p1..p5/p6 all fit!
     const maxPlayers = room.mode === 'survival' ? 5 : 6;
     const usedIds = new Set(Array.from(room.players.values()).map((p) => p.id));
     let nextId = '';
-    for (let i = 2; i <= maxPlayers; i++) {
+    for (let i = 1; i <= maxPlayers; i++) {
       const candidate = `p${i}`;
       if (!usedIds.has(candidate)) {
         nextId = candidate;
@@ -247,6 +248,24 @@ io.on('connection', (socket) => {
     });
   });
 
+  // 4b. Client Role Switch (freely toggle Stick Gamepad <-> Layar Sendiri inside same room!)
+  socket.on('set_role', (data) => {
+    const mapping = socketToRoom.get(socket.id);
+    if (!mapping) return;
+    const room = rooms.get(mapping.roomCode);
+    if (!room || room.hostSocketId === socket.id) return;
+    const player = room.players.get(mapping.playerId);
+    if (!player) return;
+
+    const nextRole = data?.role === 'stick' ? 'stick' : 'coop';
+    player.role = nextRole;
+    io.to(room.code).emit('lobby_update', {
+      roomCode: room.code,
+      players: getLobbyPlayersList(room),
+      mode: room.mode,
+    });
+  });
+
   // 5. Add Bot (Host only, up to 6 players)
   socket.on('add_bot', (data) => {
     const mapping = socketToRoom.get(socket.id);
@@ -256,8 +275,8 @@ io.on('connection', (socket) => {
 
     const usedIds = new Set(Array.from(room.players.values()).map((p) => p.id));
     let nextId = '';
-    let slotNum = 2;
-    for (let i = 2; i <= 6; i++) {
+    let slotNum = 1;
+    for (let i = 1; i <= 6; i++) {
       const candidate = `p${i}`;
       if (!usedIds.has(candidate)) {
         nextId = candidate;

@@ -117,6 +117,7 @@ export interface CompactGameSnapshot {
 export interface StickPersonalSnapshot {
   t: 'stick_snap';
   seq: number;
+  status?: 'playing' | 'victory' | 'gameover';
   x?: number;
   y?: number;
   hp: number;
@@ -151,6 +152,7 @@ export type NetMessage =
   | { t: 'welcome'; playerId: string; isHost: boolean; hostRole: MabarRole }
   | { t: 'lobby_update'; roomCode: string; players: LobbyPlayerInfo[]; mode?: MabarGameMode }
   | { t: 'set_mode'; mode: MabarGameMode }
+  | { t: 'set_role'; role: 'coop' | 'stick' }
   | { t: 'pick_hero'; heroId: HeroId }
   | { t: 'start_game' }
   | { t: 'input'; seq: number; input: PlayerInput }

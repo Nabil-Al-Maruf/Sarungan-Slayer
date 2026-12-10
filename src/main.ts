@@ -116,6 +116,7 @@ const pauseOverlay = document.getElementById('pause-overlay') as HTMLDivElement;
 const pauseEyebrow = document.getElementById('pause-eyebrow') as HTMLDivElement;
 const pauseSub = document.getElementById('pause-sub') as HTMLParagraphElement;
 const btnPauseResume = document.getElementById('btn-pause-resume') as HTMLButtonElement;
+const btnPauseSwitchRole = document.getElementById('btn-pause-switch-role') as HTMLButtonElement | null;
 const btnPauseToggleTouch = document.getElementById('btn-pause-toggle-touch') as HTMLButtonElement | null;
 const pauseTouchStateText = document.getElementById('pause-touch-state-text') as HTMLSpanElement | null;
 const btnPauseRestart = document.getElementById('btn-pause-restart') as HTMLButtonElement;
@@ -859,6 +860,12 @@ const localPeer = new LocalPeerManager({
   },
   onStickSnapshot(snap: StickPersonalSnapshot) {
     if (localPeer.localRole !== 'stick') return;
+    if ((lobbyOpen || menuOpen) && (!snap.status || snap.status === 'playing')) {
+      this.onGameStart();
+    }
+    if (snap.status) {
+      state.status = snap.status;
+    }
     if (snap.gameMode === 'survival' && (state.mode !== 'survival' || !state.survival)) {
       const activeRoster = localPeer.lobbyPlayers
         .filter((pl) => pl.role !== 'monitor')
@@ -934,6 +941,7 @@ const localPeer = new LocalPeerManager({
       refreshShopUI();
     }
     updateStickHud();
+    showResultIfNeeded();
   },
   onClientBuyItem(playerId: string, itemId: ShopItemId) {
     if (!localPeer.isHost || state.mode !== 'survival') return;
@@ -1058,7 +1066,8 @@ function renderLobbyRoster(
       void renderQrCodeToCanvas(qrModalCanvas, inviteUrl, { width: 240 });
     }
 
-    const isMonitorHost = selectedHostRole === 'monitor';
+    const isMonitorHost =
+      localPeer.connected && isHost ? localPeer.localRole === 'monitor' : selectedHostRole === 'monitor';
     btnStartMabar.classList.toggle('hidden', !isHost);
     btnStartMabar.disabled = isMonitorHost && fighters.length === 0;
     btnStartMabar.textContent =
@@ -1119,21 +1128,21 @@ function refreshLobbyGuideText(style: 'normal' | 'coop' | 'monitor'): void {
     return;
   }
   if (style === 'monitor') {
-    hotspotGuideTitle.textContent = '📺 Cara Mabar 1 Monitor + HP Dadi Stik (0 Kuota):';
+    hotspotGuideTitle.textContent = '📺 Cara Mabar Monitor + Bebas Stick / Layar Dewe (0 Kuota):';
     hotspotGuideStep1.innerHTML =
       '1. Konekno TV/Laptop &amp; kabeh HP nang <b>Wi-Fi / Hotspot HP seng podo</b>.';
     hotspotGuideStep2.innerHTML =
       '2. Layar Monitor (Laptop/Tablet/TV) pencet <b>BUAT ROOM MONITOR</b>.';
     hotspotGuideStep3.innerHTML =
-      '3. HP konco lebokno <b>Kode Room</b> — layar HP konco otomatis dadi <b>Stick Gamepad</b>!';
+      '3. Konco bebas milih gabung dadi <b>🎮 Stick Gamepad</b> utawa <b>📱 Layar Dewe</b> (iso dicampur sak room!).';
   } else {
-    hotspotGuideTitle.textContent = '📱 Cara Mabar Keroyokan Layar Dewe (Co-op Local):';
+    hotspotGuideTitle.textContent = '📱 Cara Mabar Bebas Campur (Layar Dewe &amp; Stick Gamepad):';
     hotspotGuideStep1.innerHTML =
-      '1. Kabeh HP/Laptop konek nang <b>Wi-Fi utawa Hotspot HP seng podo</b>.';
+      '1. Kabeh HP/Laptop konek nang <b>Wi-Fi / Hotspot / Bluetooth seng podo</b>.';
     hotspotGuideStep2.innerHTML =
-      '2. Siji arek klik <b>BUAT ROOM CO-OP</b>, duduhno kode room / QR nang konco.';
+      '2. Host klik <b>BUAT ROOM CO-OP</b>, konco liyane bebas milih <b>📱 Layar Dewe</b> utawa <b>🎮 Stick Gamepad</b>!';
     hotspotGuideStep3.innerHTML =
-      '3. Konco ketik kode room terus pencet <b>GABUNG ROOM</b>!';
+      '3. Bisa gonta-ganti peran <b>Layar Dewe ⇄ Stick</b> kapan wae lewat Lobi utawa menu Pause!';
   }
 }
 
@@ -1184,11 +1193,9 @@ function setLocalPlayStyle(style: 'normal' | 'coop' | 'monitor'): void {
   if (style === 'monitor') {
     labelHostModeEl.textContent = '👑 HOST MONITOR (LAYAR UTAMA)';
     btnCreateRoom.textContent = 'BUAT ROOM MONITOR ➔';
-    btnRoleStick.click();
   } else {
     labelHostModeEl.textContent = '👑 HOST CO-OP (LAYAR DEWE)';
     btnCreateRoom.textContent = 'BUAT ROOM CO-OP ➔';
-    btnRoleCoop.click();
   }
 }
 
@@ -1298,12 +1305,19 @@ btnRoleCoop?.addEventListener('click', () => {
   selectedJoinRole = 'coop';
   btnRoleCoop.classList.add('active');
   btnRoleStick.classList.remove('active');
+  if (localPeer.connected && !localPeer.isHost) {
+    localPeer.sendSetRole('coop');
+    setStickMode(false);
+  }
 });
 
 btnRoleStick?.addEventListener('click', () => {
   selectedJoinRole = 'stick';
   btnRoleStick.classList.add('active');
   btnRoleCoop.classList.remove('active');
+  if (localPeer.connected && !localPeer.isHost) {
+    localPeer.sendSetRole('stick');
+  }
 });
 
 btnCreateRoom?.addEventListener('click', () => {
@@ -2193,8 +2207,31 @@ function openPauseMenu(): void {
     ? 'Room tetap aktif di jaringan Wi-Fi. Tekan Lanjutkan untuk bermain!'
     : 'Simulasi dijeda sementara. Ambil napas dulu rek!';
   btnPauseRestart.classList.toggle('hidden', localPeer.connected && !localPeer.isHost);
+  if (btnPauseSwitchRole) {
+    const canSwitchRole = localPeer.connected && !localPeer.isHost;
+    btnPauseSwitchRole.classList.toggle('hidden', !canSwitchRole);
+    if (canSwitchRole) {
+      btnPauseSwitchRole.textContent =
+        localPeer.localRole === 'stick'
+          ? '📱 PINDAH KE LAYAR DEWE (LIHAT ARENA)'
+          : '🎮 PINDAH KE STICK GAMEPAD HP';
+    }
+  }
   pauseOverlay.classList.remove('hidden');
 }
+
+btnPauseSwitchRole?.addEventListener('click', () => {
+  if (!localPeer.connected || localPeer.isHost) return;
+  audio.unlock();
+  const nextRole: 'coop' | 'stick' = localPeer.localRole === 'stick' ? 'coop' : 'stick';
+  selectedJoinRole = nextRole;
+  btnRoleCoop?.classList.toggle('active', nextRole === 'coop');
+  btnRoleStick?.classList.toggle('active', nextRole === 'stick');
+  localPeer.sendSetRole(nextRole);
+  setStickMode(nextRole === 'stick');
+  closePauseMenu();
+  setTimeout(resizeCanvas, 60);
+});
 
 function closePauseMenu(): void {
   pauseOpen = false;
@@ -3317,11 +3354,9 @@ const autoJoin = urlParams.get('autojoin') === '1';
 if (inviteRoom && inviteRoom.trim().length === 4) {
   const code = inviteRoom.trim().toUpperCase();
   inputRoomCode.value = code;
-  if (inviteRole === 'stick') {
-    btnRoleStick.click();
-  } else {
-    btnRoleCoop.click();
-  }
+  selectedJoinRole = inviteRole === 'stick' ? 'stick' : 'coop';
+  btnRoleCoop?.classList.toggle('active', selectedJoinRole === 'coop');
+  btnRoleStick?.classList.toggle('active', selectedJoinRole === 'stick');
   openLobby();
 
   if (autoJoin) {
@@ -3332,7 +3367,7 @@ if (inviteRoom && inviteRoom.trim().length === 4) {
     setTimeout(() => {
       audio.unlock();
       triggerAutoFullscreenIfEnabled();
-      localPeer.joinRoom(code, selectedJoinRole, playerName, selectedPalette);
+      localPeer.joinRoom(code, selectedJoinRole, playerName, selectedPalette, selectedHeroId);
     }, 400);
   }
 }

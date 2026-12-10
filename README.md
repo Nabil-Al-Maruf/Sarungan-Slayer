@@ -4,7 +4,7 @@
 > *Zero Install • HTML5 Canvas 2D Engine (60 FPS) • Cross-Platform (Mobile, PC, Tablet, Smart TV) • Local Node.js + Socket.IO LAN Server & PeerJS P2P.*
 
 [![GitHub Pages](https://img.shields.io/badge/PLAY%20ONLINE-GitHub%20Pages-24292e?style=for-the-badge&logo=github)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
-[![Version](https://img.shields.io/badge/version-2.3.1%20Max%2060%20FPS%20Cap-orange?style=for-the-badge)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
+[![Version](https://img.shields.io/badge/version-2.4.0%20Epic%20Combo%20Ult%20%26%20Free%20Mixed%20Mabar-orange?style=for-the-badge)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
 [![Tech Stack](https://img.shields.io/badge/tech-Node.js%20%7C%20Socket.IO%20%7C%20TypeScript%20%7C%20Canvas2D-blue?style=for-the-badge)](https://github.com/Nabil-Al-Maruf/Sarungan-Slayer)
 
 ---
@@ -84,7 +84,8 @@ Setiap mode memiliki **BGM (musik latar) tersendiri**: **Menu Utama** (`menu_the
 
 1. **Mode 1 — Keroyokan Layar Dewe (Layar Masing-Masing):** Setiap HP/Laptop melihat arena penuh 60 FPS tersinkronisasi penuh (map, zombie, slash elemen, peti/Kendi Emas, hazard, hingga cut-in Resonansi Gabungan).
 2. **Mode 2 — 1 Monitor (Laptop/TV) + HP Jadi Stick Controller:** 1 layar besar jadi Monitor utama, HP teman jadi Gamepad konsol 360° lengkap dengan tombol Warung, Elemen, dan Haptic Rumble.
-3. **Mode Mabar Bluetooth (0 Kuota, Tanpa Wi-Fi):** Pilih tab **🔵 BLUETOOTH (0 KUOTA)** di lobi untuk main lewat **Bluetooth Tethering / PAN**, **Direct Offline P2P** (tukar kode `BT1`/`BT2`), atau **Bluetooth Controller / Gamepad**!
+3. **Bebas Campur Stick & Layar Sendiri (Live Switch):** Dalam 1 room Mabar yang sama, sebagian teman boleh pakai **🎮 Stick Gamepad** dan sebagian lagi pakai **📱 Layar Dewe** sekaligus — bahkan bisa pindah peran kapan saja lewat Lobi atau menu **Pause**!
+4. **Mode Mabar Bluetooth (0 Kuota, Tanpa Wi-Fi):** Pilih tab **🔵 BLUETOOTH (0 KUOTA)** di lobi untuk main lewat **Bluetooth Tethering / PAN**, **Direct Offline P2P** (tukar kode `BT1`/`BT2`), atau **Bluetooth Controller / Gamepad**!
 
 ---
 
@@ -129,6 +130,7 @@ Buka `http://localhost:3000` di Laptop, dan buka alamat IP LAN (misal `http://19
 
 ## 📝 Riwayat Versi Terbaru
 
+- **v2.4.0:** **Overhaul Animasi Ulti Bareng (Resonansi Gabungan)** dengan *slam micro-shake*, panel elastis berantai, inti cakra Resonansi + konduit energi, tebasan kilau silang kembar, serta efek arena finisher lebih megah (*forked lightning*, kristal es + berlian salju, kepala naga berkemilau, pita sutra bercahaya, & pecahan kaca dimensi); plus **Bebas Campur Stick & Layar Sendiri dalam 1 Room Mabar** (sinkronisasi peran `set_role` langsung di Lobi & menu Pause, slot penuh `p1..p6` untuk Host Monitor, serta auto-enter & layar hasil untuk Stick Controller).
 - **v2.3.1:** Mengunci render game **maksimal 60 FPS** (`MAX_FPS = 60` + `shouldRenderFrame`) agar stabil dan hemat baterai di layar 90Hz/120Hz/144Hz serta tampilan label `BT` saat memakai Bluetooth Direct P2P.
 - **v2.3.0:** Memperjelas **Efek Beku Es** (balok es kristal bening + duri es + `BEKU!`) & **Stun Petir/Pusing** pada zombie maupun petarung Brawl; **Buff Cak Bima** (damage dasar, elemen *Badai*, Pecut Kilat, serta pusaran tarik & ledakan akhir *Badai Gasing*); **Penyeimbangan Pak RT & Sedot Darah** (cooldown internal `0.65s` & batas stack lifesteal serta perbaikan double-hit/ult *Mercon Banting*); **Sinkronisasi jalur api Naga Barong Gus Dimas** tepat di sepanjang lintasan naga; serta **Mode Mabar Bluetooth (0 Kuota)** (Bluetooth PAN, Direct Offline P2P, & Gamepad Bluetooth).
 - **v2.2.2:** Perbaikan sistem pembelian **Warung Warkop (Survival)**: menjaga progres level elemen saat gonta-ganti dengan tombol `Q`, mencegah pemborosan *Es Teh Jumbo* / *Kopi Pekat* saat bar penuh atau sedang tumbang, menyinkronkan *Tiket Revive*, level barikade Lv.1–4, dan Barikade Bawah Wave 31+ ke klien Mabar & Stick Controller secara instan, serta pengaman *double-click* transaksi Mabar.

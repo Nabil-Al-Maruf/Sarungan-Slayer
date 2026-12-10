@@ -282,13 +282,13 @@ export function registerUltActivationForCombo(
         },
       ];
       const spec = resolveComboUltSpec(updatedParticipants);
-      const cutinDur = 1.05 + (spec.tier - 2) * 0.1;
+      const cutinDur = 1.15 + (spec.tier - 2) * 0.1;
       state.comboUlt = {
         ...state.comboUlt,
         ...spec,
         elapsed: Math.min(state.comboUlt.elapsed, 0.25), // Brief dramatic extension for newly joined hero
         cutinDuration: cutinDur,
-        totalDuration: cutinDur + 1.15,
+        totalDuration: cutinDur + 1.3,
       };
       player.invulnTimer = Math.max(player.invulnTimer, cutinDur + 1.4);
       state.soundQueue.push('smash_ball');
@@ -308,8 +308,8 @@ export function registerUltActivationForCombo(
     }));
 
     const spec = resolveComboUltSpec(participants);
-    const cutinDuration = 1.05 + (spec.tier - 2) * 0.1;
-    const totalDuration = cutinDuration + 1.15;
+    const cutinDuration = 1.15 + (spec.tier - 2) * 0.1;
+    const totalDuration = cutinDuration + 1.3;
 
     // Compute center of participating players
     let cx = 0;

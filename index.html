@@ -525,7 +525,7 @@
                   </div>
                   <div class="credit-row">
                     <span class="credit-role">VERSI RILIS</span>
-                    <strong>v2.3.1 — Max 60 FPS Cap, Freeze/Stun &amp; Bluetooth Mabar</strong>
+                    <strong>v2.4.0 — Epic Combo Ult &amp; Bebas Campur Stick / Layar Mabar</strong>
                   </div>
                 </div>
               </div>
@@ -544,6 +544,16 @@
               </div>
 
               <div class="subpanel-body">
+                <div class="changelog-entry">
+                  <div class="changelog-head">
+                    <span class="version-badge">v2.4.0</span>
+                    <strong>Animasi Ulti Bareng Lebih Epik &amp; Bebas Campur Stick / Layar Sendiri di Mabar!</strong>
+                  </div>
+                  <ul class="changelog-list">
+                    <li><b>Overhaul Animasi Resonansi Ulti Bareng:</b> Cut-in kini dilengkapi guncangan *slam* dramatis, kemunculan panel berantai elastis, inti cakra Resonansi di tengah + jalur energi antar pendekar, tebasan cahaya silang kembar, dan transisi kilau iris ke animasi finisher arena (petir bercabang, pilar kristal es + pecahan berlian, naga barong kembar berkepala naga, pita sutra bercahaya, &amp; pecahan kaca dimensi 5× Penta!).</li>
+                    <li><b>Bebas Campur Mode Stick &amp; Layar Sendiri (1 Room):</b> Kini dalam satu permainan Mabar siapa saja bebas memilih atau bertukar antara <b>📱 Layar Dewe</b> dan <b>🎮 Stick Gamepad</b> (bisa campur dalam 1 room baik Host ikut main maupun Host Monitor, serta bisa ganti langsung di Lobi maupun menu Pause + auto-masuk &amp; layar hasil untuk Stick!).</li>
+                  </ul>
+                </div>
                 <div class="changelog-entry">
                   <div class="changelog-head">
                     <span class="version-badge">v2.3.1</span>
@@ -915,7 +925,7 @@
 
             <div class="title-bottom-credit scenic-footer-credit" id="menu-footer-credit">
               <span>© 2026 Nabil Al-Ma'ruf • Arek Sarungan Slayer</span>
-              <span>v2.3.1</span>
+              <span>v2.4.0</span>
             </div>
           </div>
 
@@ -924,7 +934,7 @@
             <button id="btn-open-heroes" class="dock-icon-btn dock-purple" title="Ensiklopedia 6 Hero &amp; Jurus Ulti">
               <span class="dock-emoji">🥋</span>
             </button>
-            <button id="btn-open-changelog" class="dock-icon-btn dock-red" title="Info Update v2.3.1">
+            <button id="btn-open-changelog" class="dock-icon-btn dock-red" title="Info Update v2.4.0">
               <span class="dock-emoji">📰</span>
             </button>
             <button id="btn-quick-survival" class="dock-icon-btn dock-gold" title="Survival Solo & Rekor Wave">
@@ -967,13 +977,13 @@
 
             <!-- Mode Selector: Mode 1 (Layar Sendiri) vs Mode 2 (Monitor + HP Stick) -->
             <div class="mabar-mode-selector-wrap">
-              <span class="mabar-selector-label">PILIH MODE MABAR:</span>
+              <span class="mabar-selector-label">PERAN HOST / LAYAR UTAMA:</span>
               <div class="setting-seg local-style-seg" id="local-style-group">
-                <button id="local-style-normal" class="seg-btn active" title="Kabeh pemain ndelok layar HP masing-masing">
-                  📱 1. KEROYOKAN LAYAR DEWE
+                <button id="local-style-normal" class="seg-btn active" title="Host ikut bermain langsung di layarnya + bebas gabung Layar Dewe atau Stick">
+                  📱 1. HOST IKUT MAIN (CAMPUR BEBAS)
                 </button>
-                <button id="local-style-monitor" class="seg-btn" title="1 Layar dadi Monitor utama, HP konco dadi Stick Gamepad">
-                  📺 2. 1 MONITOR + HP DADI STIK
+                <button id="local-style-monitor" class="seg-btn" title="Layar Host jadi TV/Monitor penuh, teman bisa pakai Stick Gamepad atau Layar Dewe">
+                  📺 2. LAYAR MONITOR + STIK / LAYAR DEWE
                 </button>
               </div>
             </div>
@@ -1129,7 +1139,7 @@
               <div class="lobby-box">
                 <span class="lobby-box-title">🤝 GABUNG ROOM KONCO</span>
                 <div class="join-role-selector">
-                  <span class="join-role-label">Peran Pas Gabung:</span>
+                  <span class="join-role-label">Peran Bebas (Boleh Campur di 1 Room!):</span>
                   <div class="setting-seg join-role-seg">
                     <button id="btn-role-coop" class="seg-btn active" data-role="coop">📱 Layar Dewe</button>
                     <button id="btn-role-stick" class="seg-btn" data-role="stick">🎮 Stick Gamepad</button>
@@ -1398,6 +1408,7 @@
             </p>
             <div class="pause-actions">
               <button id="btn-pause-resume" class="primary-btn">▶ LANJUTKAN MAIN</button>
+              <button id="btn-pause-switch-role" class="secondary-btn hidden">🎮 GANTI MODE STICK / LAYAR</button>
               <button id="btn-pause-toggle-touch" class="ghost-btn">🎮 TOMBOL SENTUH: <span id="pause-touch-state-text">OTOMATIS</span></button>
               <button id="btn-pause-restart" class="secondary-btn">🔄 ULANGI STAGE / WAVE</button>
               <button id="btn-pause-quit" class="danger-btn">🚪 KELUAR KE MENU UTAMA</button>
