@@ -375,10 +375,6 @@ body {
   z-index: 52;
 }
 
-#brawl-victory-overlay {
-  z-index: 52;
-}
-
 #pause-overlay {
   z-index: 60;
 }
@@ -3105,7 +3101,6 @@ body {
 
 .tag-story { background: #991b1b; }
 .tag-survival { background: #166534; }
-.tag-brawl { background: #9a3412; }
 .tag-mabar { background: #6b21a8; }
 .tag-dojo { background: #075985; }
 
@@ -3445,16 +3440,6 @@ body {
     padding: 6px 12px;
     font-size: 11px;
   }
-
-  .brawl-winner-spotlight {
-    gap: 8px;
-    margin-bottom: 8px;
-  }
-
-  .brawl-podium-roster {
-    max-height: 100px;
-    margin-bottom: 8px;
-  }
 }
 
 @media (max-width: 480px) {
@@ -3511,11 +3496,6 @@ body {
 #result-overlay .result-card.is-gameover {
   border-color: #ef4444 !important;
   box-shadow: 0 10px 0 #991b1b, 0 20px 45px rgba(239, 68, 68, 0.35) !important;
-}
-
-#brawl-victory-overlay .brawl-victory-card {
-  border: 3.5px solid #f97316 !important;
-  box-shadow: 0 10px 0 #9a3412, 0 20px 45px rgba(249, 115, 22, 0.35) !important;
 }
 
 #qr-modal-overlay .qr-modal-card {
@@ -4290,155 +4270,49 @@ body {
 }
 
 
-/* ===== TAWURAN SMASH BRAWL (6 PLAYERS + HERO SYSTEM) ===== */
-.brawl-scoreboard-strip {
-  position: absolute;
-  bottom: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 6px;
-  pointer-events: none;
-  z-index: 10;
-  padding: 4px 6px;
-  flex-wrap: nowrap;
-  max-width: min(calc(100% - 24px), 960px);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.brawl-scoreboard-strip::-webkit-scrollbar {
-  display: none;
-}
-
-@media (max-width: 768px) {
-  .brawl-scoreboard-strip {
-    bottom: 4px;
-    top: auto;
-    max-width: min(calc(100% - 16px), 720px);
-    transform: translateX(-50%);
-    left: 50%;
-    right: auto;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    gap: 4px;
-    padding: 2px 4px;
-  }
-}
-
-.brawl-fighter-card {
-  background: rgba(15, 23, 42, 0.88);
-  border: 2px solid var(--pal-acc, #38bdf8);
-  border-radius: 8px;
-  padding: 3px 7px;
-  min-width: 95px;
-  max-width: 140px;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.65);
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  backdrop-filter: blur(4px);
-  transition: opacity 0.2s ease, border-color 0.2s ease;
-}
-
-.brawl-fighter-card.local-focus {
-  border-color: #facc15;
-  box-shadow: 0 0 12px rgba(250, 204, 21, 0.65);
-}
-
-.brawl-fighter-card.dead {
-  opacity: 0.4;
-  filter: grayscale(0.85);
-  border-color: #475569;
-}
-
-.brawl-card-top {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.brawl-hero-avatar {
-  font-size: 14px;
-  line-height: 1;
-}
-
-.brawl-info {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-}
-
-.brawl-name {
-  font-size: 9.5px;
-  font-weight: 900;
-  color: #f8fafc;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.brawl-alias {
-  font-size: 7.5px;
-  color: #94a3b8;
-  line-height: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.brawl-ko-tag {
-  font-size: 8.5px;
-  font-weight: 800;
-  color: #fbbf24;
-  background: rgba(0, 0, 0, 0.5);
-  padding: 1px 3px;
-  border-radius: 3px;
-}
-
-.brawl-card-mid {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px;
-}
-
-.brawl-dmg-gauge {
-  display: flex;
-  align-items: baseline;
-}
-
-.brawl-dmg-val {
-  font-size: 13px;
-  font-weight: 900;
-  letter-spacing: -0.5px;
-}
-
-.brawl-stocks {
-  font-size: 10px;
-  letter-spacing: -1px;
-  white-space: nowrap;
-}
-
-.cta-brawl {
-  background: linear-gradient(135deg, #c2410c 0%, #b91c1c 100%) !important;
-  border-color: #f97316 !important;
-  box-shadow: 0 6px 0 #7c2d12, 0 10px 20px rgba(194, 65, 12, 0.4) !important;
-}
-
-.cta-brawl:hover {
-  filter: brightness(1.12);
-  transform: translateY(-2px);
-}
-
 .mabar-gametype-wrap {
   margin-bottom: 10px;
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.mabar-mode-banner {
+  background: linear-gradient(135deg, rgba(22, 101, 52, 0.45), rgba(15, 23, 42, 0.9));
+  border: 2px solid #22c55e;
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #86efac;
+  text-align: center;
+}
+
+.menu-step-badge {
+  display: inline-block;
+  background: #facc15;
+  color: #090c14;
+  font-size: 9px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.hero-passive-box {
+  margin-top: 6px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  font-size: 10.5px;
+  color: #e2e8f0;
+  line-height: 1.35;
+}
+
+.hero-passive-box strong {
+  color: #38bdf8;
 }
 
 .gametype-seg {
@@ -4531,6 +4405,18 @@ body {
   transform: translateY(-2px);
 }
 
+.hero-card.taken {
+  opacity: 0.45;
+  filter: grayscale(0.75);
+  border-color: #ef4444;
+  background: rgba(69, 10, 10, 0.55);
+  cursor: not-allowed;
+}
+
+.hero-card.taken .hero-card-badge {
+  color: #fca5a5;
+}
+
 .hero-card-avatar {
   font-size: 20px;
   line-height: 1;
@@ -4569,146 +4455,11 @@ body {
   color: #facc15;
 }
 
-.host-bot-control-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  margin-bottom: 6px;
-  flex-wrap: wrap;
-  background: rgba(0, 0, 0, 0.35);
-  padding: 4px 8px;
-  border-radius: 6px;
-}
-
-.bot-control-label {
-  font-size: 9.5px;
-  font-weight: 800;
-  color: #f59e0b;
-}
-
-/* Brawl Victory Modal */
-.brawl-victory-card {
-  max-width: 520px;
-  width: 92%;
-}
-
-.brawl-winner-spotlight {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  background: linear-gradient(135deg, rgba(234, 88, 12, 0.3), rgba(220, 38, 38, 0.22));
-  border: 2px solid #f97316;
-  border-radius: 12px;
-  padding: 12px 14px;
-  margin-bottom: 12px;
-  box-shadow: 0 0 20px rgba(234, 88, 12, 0.35);
-}
-
-.brawl-winner-avatar {
-  font-size: 44px;
-  line-height: 1;
-  filter: drop-shadow(0 0 10px #facc15);
-}
-
-.brawl-winner-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.brawl-winner-name {
-  margin: 0;
-  font-size: 19px;
-  font-weight: 900;
-  color: #facc15;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
-}
-
-.brawl-winner-alias {
-  font-size: 10.5px;
-  font-weight: 800;
-  color: #38bdf8;
-  text-transform: uppercase;
-}
-
-.brawl-winner-tagline {
-  margin: 2px 0 0 0;
-  font-size: 10.5px;
-  color: #cbd5e1;
-  font-style: italic;
-}
-
-.brawl-podium-roster {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin-bottom: 14px;
-  max-height: 170px;
-  overflow-y: auto;
-}
-
-.brawl-podium-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 5px 10px;
-  background: #0f172a;
-  border: 1.5px solid var(--border-ink);
-  border-radius: 8px;
-  font-size: 11.5px;
-}
-
-.brawl-podium-item.rank-1 {
-  border-color: #facc15;
-  background: rgba(250, 204, 21, 0.12);
-}
-
-.brawl-podium-item.rank-2 {
-  border-color: #94a3b8;
-}
-
-.brawl-podium-item.rank-3 {
-  border-color: #b45309;
-}
-
-.brawl-rank-badge {
-  font-weight: 900;
-  margin-right: 6px;
-}
-
-.brawl-podium-player {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-}
-
-.brawl-podium-stats {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 11px;
-}
-
 /* ===== ANTI-OVERLAP RESPONSIVE HUD, DOCKS & TOUCH LAYOUTS ===== */
 /* When Virtual Touch Controls are active, move Sandbox Dock below top HUD so it never collides with Joystick / Action Arc */
 .app-shell.touch-active .sandbox-skills-bar {
   top: 68px;
   bottom: auto;
-}
-
-/* Keep Brawl Scoreboard clear of Touch Controls on wide screens, and move below HUD on <= 960px */
-.app-shell.touch-active .brawl-scoreboard-strip {
-  max-width: calc(100% - 380px);
-}
-
-@media (max-width: 960px) {
-  .app-shell.touch-active .brawl-scoreboard-strip {
-    top: 64px;
-    bottom: auto;
-    max-width: calc(100% - 16px);
-  }
 }
 
 @media (max-width: 920px) {
@@ -4848,16 +4599,10 @@ body {
   }
 
   /* Push top-docked bars below 2-row wrapped HUD on narrow screens */
-  .app-shell.touch-active .sandbox-skills-bar,
-  .app-shell.touch-active .brawl-scoreboard-strip {
+  .app-shell.touch-active .sandbox-skills-bar {
     top: 98px;
     bottom: auto;
     max-width: calc(100% - 12px);
-  }
-
-  .brawl-fighter-card {
-    min-width: 82px;
-    padding: 2px 5px;
   }
 
   /* Prevent Lobby skin swatches from stacking into a tall 1-column strip */

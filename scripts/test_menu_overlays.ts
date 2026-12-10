@@ -45,7 +45,8 @@ console.log('\n=== TEST 3: CSS Z-Index Layering Hierarchy ===');
 assert(css.includes('#pause-overlay {\n  z-index: 60;'), 'Pause overlay z-index is set to 60');
 assert(css.includes('#qr-modal-overlay {\n  z-index: 70;'), 'QR modal overlay z-index is set to 70');
 assert(css.includes('#result-overlay {\n  z-index: 52;'), 'Result overlay z-index is set to 52');
-assert(css.includes('#brawl-victory-overlay {\n  z-index: 52;'), 'Brawl victory overlay z-index is set to 52');
+assert(!html.includes('id="brawl-victory-overlay"'), 'Removed Brawl victory overlay from HTML');
+assert(!html.includes('id="btn-play-brawl"'), 'Removed Brawl play button from HTML');
 assert(css.includes('#ult-overlay {\n  z-index: 49;'), 'Ult overlay z-index is set to 49');
 assert(css.includes('#buff-overlay {\n  z-index: 48;'), 'Buff overlay z-index is set to 48');
 assert(css.includes('#story-dialogue-overlay {\n  z-index: 46;'), 'Story cutscene z-index is set to 46');
@@ -76,7 +77,8 @@ assert(css.includes('#buff-overlay .buff-card {') && css.includes('border: 3.5px
 assert(css.includes('#ult-overlay .ult-modal-card {') && css.includes('border: 3.5px solid #f59e0b'), 'Ultimate modal has distinct fiery gold theme');
 assert(css.includes('#result-overlay .result-card.is-victory {') && css.includes('border-color: #22c55e'), 'Result victory has distinct emerald theme');
 assert(css.includes('#result-overlay .result-card.is-gameover {') && css.includes('border-color: #ef4444'), 'Result game over has distinct crimson theme');
-assert(css.includes('#brawl-victory-overlay .brawl-victory-card {') && css.includes('border: 3.5px solid #f97316'), 'Brawl victory has distinct champion orange theme');
+assert(css.includes('.hero-card.taken {'), 'Unique hero lock styling (.hero-card.taken) exists in CSS');
+assert(html.includes('id="shop-basic-btn"') && html.includes('id="shop-pecut-btn"') && html.includes('id="shop-ulti-btn"'), 'Warung exposes Basic Attack, Pecut & Ulti upgrade buttons');
 assert(css.includes('#qr-modal-overlay .qr-modal-card {') && css.includes('border: 3.5px solid #0284c7'), 'QR modal has distinct blue frame theme');
 assert(css.includes('.stage-status.locked {'), 'Locked stages have distinct muted styling');
 
@@ -91,9 +93,9 @@ assert(ts.includes("menuOverlay.classList.toggle('in-subview', !isHome);"), 'sho
 assert(ts.includes('function closeAllModals(): void'), 'closeAllModals cleanly hides every overlay without leaking elements');
 assert(!html.includes('id="settings-skin-picker"'), 'Old redundant settings skin picker removed in favor of 6 Heroes');
 assert(!html.includes('id="lobby-skin-picker"'), 'Old redundant lobby skin picker removed in favor of 6 Heroes');
-assert(ts.includes("if (heroSection) heroSection.classList.remove('hidden');"), 'Lobby Hero Selector stays visible for all modes');
-assert(ts.includes("} else if (state.mode === 'brawl') {\n    if (localPeer.connected && localPeer.isHost) {\n      localPeer.sendStartGame();\n    } else {\n      startSoloBrawl();\n    }"), 'btnPauseRestart restarts brawl mode properly instead of falling into sandbox');
-assert(ts.includes("if (e.key === 'Escape' && (resultShown || (brawlVictoryOverlay && !brawlVictoryOverlay.classList.contains('hidden'))))"), 'Escape key returns to menu cleanly on result or brawl victory');
+assert(html.includes('id="lobby-hero-section"') && !html.includes('id="lobby-hero-section" class="hero-selector-section hidden"'), 'Lobby Hero Selector is always visible in Survival Mabar');
+assert(ts.includes("if (state.mode === 'story') {\n    startStoryStage(state.stageNumber);\n  } else if (state.mode === 'survival') {"), 'btnPauseRestart handles story, survival, and sandbox cleanly');
+assert(ts.includes("if (e.key === 'Escape' && resultShown)"), 'Escape key returns to menu cleanly on result');
 assert(ts.includes("statusEl.classList.toggle('locked', !unlocked);"), 'refreshMenuProgress toggles locked class');
 
 console.log('\n=== TEST 8: UI Audit & Responsiveness Fixes ===');
@@ -124,9 +126,8 @@ assert(ts.includes('b.dataset.ult === p.ultType'), 'Sandbox skills bar syncs act
 assert(css.includes('.overlay-modal {\n  position: absolute;'), 'Overlay modals use absolute positioning inside stage-wrap');
 assert(css.includes('.app-shell.touch-active .controls-deck {\n  display: block;\n  position: fixed;'), 'Touch controls use unified fullscreen overlay');
 assert(css.includes('.vbtn.act-elem-mini {') && css.includes('position: absolute;'), 'Virtual control action arc positions .act-elem-mini');
-assert(css.includes('@media (max-width: 768px) {\n  .brawl-scoreboard-strip') && css.includes('flex-wrap: nowrap;'), 'Brawl scoreboard strip preserves single-row layout on mobile');
 assert(css.includes('.app-shell.touch-active .sandbox-skills-bar {\n  top: 68px;\n  bottom: auto;'), 'Sandbox skills bar moves below HUD when touch controls are active to prevent overlap');
-assert(css.includes('.app-shell.touch-active .brawl-scoreboard-strip {\n  max-width: calc(100% - 380px);'), 'Brawl scoreboard clears virtual touch controls on wide screens');
+assert(html.includes('class="menu-step-badge"') && html.includes('id="play-hero-passive"'), 'Play menu exposes step badges & hero passive summary');
 assert(css.includes('@media (max-width: 720px) {\n  .desktop-hints {\n    display: none !important;'), 'HUD wraps cleanly and hides desktop hints on narrow screens');
 assert(css.includes('.act-btn {\n  position: absolute;\n  width: 28%;\n  aspect-ratio: 1 / 1;\n  height: auto;'), 'Virtual controller action buttons maintain 1:1 circular aspect ratio');
 assert(css.includes('.app-shell.stick-controller-mode .stick-hud-bar {\n    flex-wrap: wrap;'), 'Stick controller HUD bar wraps cleanly on narrow screens without clipping');

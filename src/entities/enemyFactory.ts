@@ -262,7 +262,8 @@ export function updateEnemies(state: GameState, dt: number): void {
           }
 
           const survWave = state.survival?.wave ?? 1;
-          const waveDmgScale = state.survival ? 1 + Math.min(1.6, (survWave - 1) * 0.025) : 1;
+          const pCountScale = 1 + Math.min(0.24, Math.max(0, state.players.length - 1) * 0.06);
+          const waveDmgScale = state.survival ? (1 + Math.min(1.6, (survWave - 1) * 0.025)) * pCountScale : 1;
           const cdScale = state.survival ? Math.max(0.62, 1 - Math.min(0.35, (survWave - 1) * 0.008)) : 1;
           enemy.attackCooldown = (enemy.isBoss ? 0.9 : 1.05) * cdScale;
           const baseDmg =
@@ -1095,7 +1096,8 @@ function updateZombieSurvivalAI(state: GameState, zombie: EnemyState, dt: number
       zombie.vy *= Math.pow(0.04, dt);
 
       if (zombie.attackCooldown <= 0) {
-        const waveDmgScale = 1 + Math.min(1.5, (surv.wave - 1) * 0.024);
+        const pCountScale = 1 + Math.min(0.24, Math.max(0, state.players.length - 1) * 0.06);
+      const waveDmgScale = (1 + Math.min(1.5, (surv.wave - 1) * 0.024)) * pCountScale;
         const cdScale = Math.max(0.65, 1 - Math.min(0.32, (surv.wave - 1) * 0.008));
         zombie.attackCooldown =
           (zombie.kind === 'zombie_buto_ijo'
@@ -1193,7 +1195,8 @@ function updateZombieSurvivalAI(state: GameState, zombie: EnemyState, dt: number
     zombie.vy *= Math.pow(0.04, dt);
 
     if (zombie.attackCooldown <= 0) {
-      const waveDmgScale = 1 + Math.min(1.5, (surv.wave - 1) * 0.024);
+      const pCountScale = 1 + Math.min(0.24, Math.max(0, state.players.length - 1) * 0.06);
+      const waveDmgScale = (1 + Math.min(1.5, (surv.wave - 1) * 0.024)) * pCountScale;
       const cdScale = Math.max(0.65, 1 - Math.min(0.32, (surv.wave - 1) * 0.008));
       zombie.attackCooldown = 0.98 * cdScale;
       const baseCoreDmg =

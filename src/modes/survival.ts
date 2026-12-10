@@ -117,10 +117,60 @@ export type ShopItemId =
   | 'elem_daun'
   | 'tower_pos'
   | 'upgrade_core'
+  | 'upgrade_basic'
+  | 'upgrade_pecut'
+  | 'upgrade_ulti'
   | 'shield_core'
   | 'tiket_revive'
   | 'es_teh_jumbo'
   | 'kopi_pekat';
+
+export const BASIC_UPGRADE_COST = [90, 175, 290, 440, 620];
+export const PECUT_UPGRADE_COST = [100, 190, 310, 470, 660];
+export const ULTI_UPGRADE_COST = [140, 260, 410, 600, 820];
+
+export interface PlayerDifficultyScaling {
+  label: string;
+  hpMult: number;
+  countBonus: number;
+  spawnRateMult: number;
+}
+
+export function getPlayerCountDifficulty(playerCount: number): PlayerDifficultyScaling {
+  const n = Math.max(1, Math.min(5, Math.round(playerCount || 1)));
+  switch (n) {
+    case 1:
+      return { label: 'SOLO (1P)', hpMult: 0.85, countBonus: 0, spawnRateMult: 1.0 };
+    case 2:
+      return { label: 'DUO (2P)', hpMult: 1.0, countBonus: 2, spawnRateMult: 0.94 };
+    case 3:
+      return { label: 'TRIO (3P)', hpMult: 1.18, countBonus: 5, spawnRateMult: 0.88 };
+    case 4:
+      return { label: 'SQUAD (4P)', hpMult: 1.38, countBonus: 8, spawnRateMult: 0.82 };
+    default:
+      return { label: 'FULL TEAM (5P)', hpMult: 1.6, countBonus: 12, spawnRateMult: 0.76 };
+  }
+}
+
+export function expandSurvivalArena(state: GameState): void {
+  const surv = state.survival;
+  if (!surv || surv.expandedArena) return;
+  const shiftX = Math.max(0, Math.round((1360 - state.arenaWidth) * 0.5));
+  state.arenaWidth = 1360;
+  state.activeMinX = ARENA_MIN_X;
+  state.activeMaxX = 1340;
+  surv.expandedArena = true;
+
+  if (shiftX > 0) {
+    surv.core.x += shiftX;
+    for (const bar of surv.barricades) bar.x += shiftX;
+    for (const pl of state.players) pl.x += shiftX;
+    for (const en of state.enemies) en.x += shiftX;
+    for (const cr of state.crates) cr.x += shiftX;
+    for (const pk of state.pickups) pk.x += shiftX;
+    for (const hz of state.hazards) hz.x += shiftX;
+  }
+}
 
 export interface BuffDef {
   id: BuffId;
@@ -365,21 +415,21 @@ export const BARRICADE_TIER_NAME: Record<1 | 2 | 3 | 4, string> = {
 
 export const TOWER_TIER_NAME: Record<1 | 2 | 3 | 4, string> = {
   1: 'Ketapel Krikil Otomatis',
-  2: 'Pecut Mercon Bumbung',
-  3: 'Meriam Bambu Karbit',
-  4: 'Gatling Kembang Api Suramadu',
+  2: 'Pecut Mercon Kembar',
+  3: 'Meriam Bambu Karbit AoE',
+  4: 'Tesla-Gatling Listrik Suramadu',
 };
 
 export const TOWER_UPGRADE_COST: Record<1 | 2 | 3 | 4, number> = {
-  1: 180, // Beli Senjata Lv.1 (Ketapel Krikil)
-  2: 320, // Upgrade ke Lv.2 (Pecut Mercon Bumbung)
-  3: 550, // Upgrade ke Lv.3 (Meriam Bambu Karbit)
-  4: 900, // Upgrade ke Lv.4 (Gatling Kembang Api Suramadu)
+  1: 160, // Beli Senjata Lv.1 (Ketapel Krikil)
+  2: 290, // Upgrade ke Lv.2 (Pecut Mercon Kembar)
+  3: 480, // Upgrade ke Lv.3 (Meriam Bambu Karbit AoE)
+  4: 780, // Upgrade ke Lv.4 (Tesla-Gatling Listrik Suramadu)
 };
 
 export function getCoreUpgradeCost(maxHp: number): number {
   const tiers = Math.max(0, Math.round((maxHp - 500) / 200));
-  return 180 + tiers * 90; // 180 -> 270 -> 360 -> 450 -> 540...
+  return 150 + tiers * 75; // 150 -> 225 -> 300 -> 375 -> 450...
 }
 
 export function loadBestWave(): number {
@@ -491,6 +541,8 @@ export function createSurvivalState(
         })
       : [createPlayer('p1', 370, 345, paletteIndex, customName, heroId)];
 
+  const diff = getPlayerCountDifficulty(players.length);
+
   const state: GameState = {
     mode: 'survival',
     theme,
@@ -512,12 +564,15 @@ export function createSurvivalState(
       waveEventTimer: 0,
       phase: 'wave',
       intermissionTimer: 0,
-      zombiesRemainingToSpawn: 5 + players.length * 2,
+      zombiesRemainingToSpawn: 5 + diff.countBonus,
       spawnTimer: 1.0,
       core,
       barricades,
       mapBannerTimer: 2.6,
-      mapBannerText: `WAVE 1/${MAX_SURVIVAL_WAVE} • ${locationName}`,
+      mapBannerText: `WAVE 1/${MAX_SURVIVAL_WAVE} • ${locationName} (${diff.label})`,
+      expandedArena: false,
+      difficultyLabel: diff.label,
+      laneWarnTimer: 0,
     },
     obstacles: [],
     players,
@@ -561,18 +616,18 @@ export function getBarricadeActionInfo(bar: BarricadeState): {
   if (bar.hp <= 0) {
     return {
       actionLabel: `Bangun Ulang (Lv.1 ${BARRICADE_TIER_NAME[1]})`,
-      cost: 95,
+      cost: 80,
       disabled: false,
     };
   }
   if (bar.hp < bar.maxHp) {
-    const baseRepairs: Record<1 | 2 | 3 | 4, number> = { 1: 50, 2: 85, 3: 130, 4: 190 };
-    const repairCost = baseRepairs[bar.level] ?? 60;
+    const baseRepairs: Record<1 | 2 | 3 | 4, number> = { 1: 45, 2: 75, 3: 115, 4: 165 };
+    const repairCost = baseRepairs[bar.level] ?? 55;
     return { actionLabel: `Perbaiki Penuh (Lv.${bar.level})`, cost: repairCost, disabled: false };
   }
   if (bar.level < 4) {
     const nextLv = (bar.level + 1) as 2 | 3 | 4;
-    const upgradeCosts: Record<2 | 3 | 4, number> = { 2: 160, 3: 320, 4: 580 };
+    const upgradeCosts: Record<2 | 3 | 4, number> = { 2: 140, 3: 280, 4: 500 };
     const cost = upgradeCosts[nextLv];
     return {
       actionLabel: `Upgrade → Lv.${nextLv} ${BARRICADE_TIER_NAME[nextLv]}`,
@@ -762,8 +817,71 @@ export function buyShopItem(
     return { ok: true, message: `Nyawa Pos Warkop bertambah! Max HP: ${surv.core.maxHp}` };
   }
 
+  if (itemId === 'upgrade_basic') {
+    const curLv = player.basicUpgradeLv || 0;
+    if (curLv >= 5) return { ok: false, message: 'Basic Attack sudah Lv.5 (MAKSIMAL)!' };
+    const cost = BASIC_UPGRADE_COST[curLv];
+    if (player.coins < cost) return { ok: false, message: `Uang Receh kurang rek! Butuh ${cost} Receh.` };
+    player.coins -= cost;
+    player.basicUpgradeLv = curLv + 1;
+    state.soundQueue.push('pickup_kopi');
+    state.floatingTexts.push({
+      x: player.x,
+      y: player.y - 54,
+      vy: -45,
+      text: `⚔️ BASIC ATTACK LV.${player.basicUpgradeLv}!`,
+      color: '#f87171',
+      scale: 1.12,
+      life: 1.2,
+      maxLife: 1.2,
+    });
+    return { ok: true, message: `Basic Attack naik ke Lv.${player.basicUpgradeLv}! (+Dmg & Reach)` };
+  }
+
+  if (itemId === 'upgrade_pecut') {
+    const curLv = player.pecutUpgradeLv || 0;
+    if (curLv >= 5) return { ok: false, message: 'Serangan Pecut sudah Lv.5 (MAKSIMAL)!' };
+    const cost = PECUT_UPGRADE_COST[curLv];
+    if (player.coins < cost) return { ok: false, message: `Uang Receh kurang rek! Butuh ${cost} Receh.` };
+    player.coins -= cost;
+    player.pecutUpgradeLv = curLv + 1;
+    state.soundQueue.push('pickup_kopi');
+    state.floatingTexts.push({
+      x: player.x,
+      y: player.y - 54,
+      vy: -45,
+      text: `🪢 PECUT SAKTI LV.${player.pecutUpgradeLv}!`,
+      color: '#38bdf8',
+      scale: 1.12,
+      life: 1.2,
+      maxLife: 1.2,
+    });
+    return { ok: true, message: `Serangan Pecut naik ke Lv.${player.pecutUpgradeLv}! (+Dmg & Cooldown)` };
+  }
+
+  if (itemId === 'upgrade_ulti') {
+    const curLv = player.ultUpgradeLv || 0;
+    if (curLv >= 5) return { ok: false, message: 'Kekuatan Ultimate sudah Lv.5 (MAKSIMAL)!' };
+    const cost = ULTI_UPGRADE_COST[curLv];
+    if (player.coins < cost) return { ok: false, message: `Uang Receh kurang rek! Butuh ${cost} Receh.` };
+    player.coins -= cost;
+    player.ultUpgradeLv = curLv + 1;
+    state.soundQueue.push('ult_start');
+    state.floatingTexts.push({
+      x: player.x,
+      y: player.y - 54,
+      vy: -45,
+      text: `⚡ POWER ULTI LV.${player.ultUpgradeLv}!`,
+      color: '#facc15',
+      scale: 1.15,
+      life: 1.3,
+      maxLife: 1.3,
+    });
+    return { ok: true, message: `Jurus Ultimate naik ke Lv.${player.ultUpgradeLv}! (+20% Dmg & Cas Cepat)` };
+  }
+
   if (itemId === 'shield_core') {
-    const cost = 150;
+    const cost = 120;
     if (surv.core.shieldActive && surv.core.shieldHp > 0) {
       return { ok: false, message: 'Tameng Gaib sudah aktif untuk wave ini!' };
     }
@@ -789,7 +907,7 @@ export function buyShopItem(
   }
 
   if (itemId === 'tiket_revive') {
-    const cost = 200;
+    const cost = 175;
     if (player.coins < cost) {
       return { ok: false, message: `Uang Receh kurang rek! Butuh ${cost} Receh.` };
     }
@@ -809,7 +927,7 @@ export function buyShopItem(
   }
 
   if (itemId === 'es_teh_jumbo') {
-    const cost = 110;
+    const cost = 95;
     if (player.knockedDown) {
       return { ok: false, message: 'Kamu sedang tumbang! Beli Tiket Revive dulu.' };
     }
@@ -837,7 +955,7 @@ export function buyShopItem(
   }
 
   if (itemId === 'kopi_pekat') {
-    const cost = 160;
+    const cost = 140;
     if (player.ult >= player.maxUlt) {
       return { ok: false, message: 'Bar Ultimate sudah 100% penuh!' };
     }
@@ -902,6 +1020,7 @@ function spawnSurvivalZombie(
   const kind = pickZombieKindForWave(wave, waveEvent);
   const laneCount = wave >= 31 ? 4 : 3;
   const lane = Math.floor(Math.random() * laneCount);
+  const midX = (state.arenaWidth || VIRTUAL_WIDTH) * 0.5;
   let sx = 46;
   let sy = 325;
   if (lane === 0) {
@@ -910,20 +1029,21 @@ function spawnSurvivalZombie(
     sy = 250 + Math.random() * 170;
   } else if (lane === 1) {
     // Jalur Utara (Atas)
-    sx = 415 + Math.random() * 130;
+    sx = midX - 65 + Math.random() * 130;
     sy = 142;
   } else if (lane === 2) {
     // Jalur Timur (Kanan)
-    sx = VIRTUAL_WIDTH - 42;
+    sx = (state.arenaWidth || VIRTUAL_WIDTH) - 42;
     sy = 250 + Math.random() * 170;
   } else {
     // Jalur Selatan (Bawah) - Khusus Wave 31+
-    sx = 415 + Math.random() * 130;
+    sx = midX - 65 + Math.random() * 130;
     sy = VIRTUAL_HEIGHT - 36;
   }
 
   const z = spawnEnemy(state, kind, sx, sy);
-  let hpMult = 1 + (wave - 1) * 0.14 + Math.max(0, wave - 10) * 0.04;
+  const diff = getPlayerCountDifficulty(state.players.length);
+  let hpMult = (1 + (wave - 1) * 0.14 + Math.max(0, wave - 10) * 0.04) * diff.hpMult;
   if (waveEvent === 'rush_hour') hpMult *= 0.85;
   if (waveEvent === 'kuntilanak_night') hpMult *= 1.2;
   z.hp = Math.max(25, Math.round(z.hp * hpMult));
@@ -958,6 +1078,7 @@ export function stepSurvival(
   }
   if (surv.core.hitFlashTimer > 0) surv.core.hitFlashTimer = Math.max(0, surv.core.hitFlashTimer - dt);
   if (surv.mapBannerTimer > 0) surv.mapBannerTimer = Math.max(0, surv.mapBannerTimer - dt);
+  if ((surv.laneWarnTimer ?? 0) > 0) surv.laneWarnTimer = Math.max(0, (surv.laneWarnTimer ?? 0) - dt);
   for (const bar of surv.barricades) {
     if (bar.hitFlashTimer > 0) bar.hitFlashTimer = Math.max(0, bar.hitFlashTimer - dt);
   }
@@ -1017,76 +1138,97 @@ export function stepSurvival(
       }
       const maxRange = 330 + towerLv * 25;
       if (nearest && bestDist <= maxRange) {
-        // Stats based on Tower Level
-        let cd = 0.90;
-        let dmg = 20;
-        let pierce = 1;
-        let spd = PROJ_SPEED * 0.95;
-        let col = '#fb923c';
-        let rad = 11;
-
-        if (towerLv === 2) {
-          cd = 0.74;
-          dmg = 28;
-          pierce = 2;
-          spd = PROJ_SPEED * 1.05;
-          col = '#f97316';
-        } else if (towerLv === 3) {
-          cd = 0.56;
-          dmg = 38;
-          pierce = 3;
-          spd = PROJ_SPEED * 1.15;
-          col = '#ef4444';
-          rad = 13;
-        } else if (towerLv >= 4) {
-          cd = 0.36;
-          dmg = 46;
-          pierce = 4;
-          spd = PROJ_SPEED * 1.28;
-          col = '#facc15';
-          rad = 14;
-        }
-
-        surv.core.towerCooldown = cd;
-        const angle = Math.atan2(nearest.y - cy, nearest.x - cx);
-        surv.core.towerAimAngle = angle;
+        surv.core.towerAimAngle = Math.atan2(nearest.y - cy, nearest.x - cx);
+        const angle = surv.core.towerAimAngle;
         state.soundQueue.push('tower_shoot');
-        state.projectiles.push({
-          id: state.nextEntityId++,
-          ownerId: 'tower',
-          x: cx + Math.cos(angle) * 18,
-          y: cy + Math.sin(angle) * 14,
-          vx: Math.cos(angle) * spd,
-          vy: Math.sin(angle) * spd,
-          angle,
-          radius: rad,
-          damage: dmg,
-          pierceLeft: pierce,
-          hitIds: [],
-          life: 0.95,
-          maxLife: 0.95,
-          color: col,
-        });
 
-        // Twin Gatling stream for Lv 4!
-        if (towerLv >= 4) {
-          const spreadAngle = angle + (Math.random() - 0.5) * 0.16;
+        if (towerLv === 1) {
+          // Lv.1 Ketapel Krikil Otomatis
+          surv.core.towerCooldown = 0.85;
+          const spd = PROJ_SPEED * 0.95;
           state.projectiles.push({
             id: state.nextEntityId++,
             ownerId: 'tower',
-            x: cx + Math.cos(spreadAngle) * 18,
-            y: cy + Math.sin(spreadAngle) * 14,
-            vx: Math.cos(spreadAngle) * spd,
-            vy: Math.sin(spreadAngle) * spd,
-            angle: spreadAngle,
+            x: cx + Math.cos(angle) * 18,
+            y: cy + Math.sin(angle) * 14,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd,
+            angle,
             radius: 11,
-            damage: Math.round(dmg * 0.75),
-            pierceLeft: 3,
+            damage: 22,
+            pierceLeft: 1,
+            hitIds: [],
+            life: 0.95,
+            maxLife: 0.95,
+            color: '#fb923c',
+          });
+        } else if (towerLv === 2) {
+          // Lv.2 Pecut Mercon Kembar (Twin Bolts)
+          surv.core.towerCooldown = 0.72;
+          const spd = PROJ_SPEED * 1.08;
+          for (const offset of [-0.08, 0.08]) {
+            const a = angle + offset;
+            state.projectiles.push({
+              id: state.nextEntityId++,
+              ownerId: 'tower',
+              x: cx + Math.cos(a) * 18,
+              y: cy + Math.sin(a) * 14,
+              vx: Math.cos(a) * spd,
+              vy: Math.sin(a) * spd,
+              angle: a,
+              radius: 11,
+              damage: 24,
+              pierceLeft: 2,
+              hitIds: [],
+              life: 0.95,
+              maxLife: 0.95,
+              color: '#f97316',
+            });
+          }
+        } else if (towerLv === 3) {
+          // Lv.3 Meriam Bambu Karbit AoE Mortar (Explodes into splash radius!)
+          surv.core.towerCooldown = 0.62;
+          const spd = PROJ_SPEED * 1.15;
+          state.projectiles.push({
+            id: state.nextEntityId++,
+            ownerId: 'tower',
+            kind: 'mercon_bomb',
+            x: cx + Math.cos(angle) * 20,
+            y: cy + Math.sin(angle) * 16,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd,
+            angle,
+            radius: 14,
+            damage: 42,
+            pierceLeft: 1,
             hitIds: [],
             life: 0.9,
             maxLife: 0.9,
-            color: '#fbbf24',
+            color: '#ef4444',
           });
+        } else {
+          // Lv.4 Tesla-Gatling Listrik Suramadu (3-way electric bolts + chain lightning stun!)
+          surv.core.towerCooldown = 0.36;
+          const spd = PROJ_SPEED * 1.3;
+          for (const offset of [-0.14, 0, 0.14]) {
+            const a = angle + offset;
+            state.projectiles.push({
+              id: state.nextEntityId++,
+              ownerId: 'tower',
+              x: cx + Math.cos(a) * 20,
+              y: cy + Math.sin(a) * 16,
+              vx: Math.cos(a) * spd,
+              vy: Math.sin(a) * spd,
+              angle: a,
+              radius: 12,
+              damage: offset === 0 ? 40 : 30,
+              pierceLeft: 3,
+              hitIds: [],
+              life: 0.95,
+              maxLife: 0.95,
+              color: '#38bdf8',
+            });
+          }
         }
       }
     }
@@ -1129,9 +1271,10 @@ export function stepSurvival(
       if (surv.spawnTimer <= 0) {
         spawnSurvivalZombie(state, surv.wave, waveEvent);
         surv.zombiesRemainingToSpawn--;
-        const baseInterval = Math.max(0.45, 1.55 - surv.wave * 0.055);
+        const diff = getPlayerCountDifficulty(state.players.length);
+        const baseInterval = Math.max(0.42, 1.55 - surv.wave * 0.055);
         const eventMult = waveEvent === 'rush_hour' ? 0.65 : 1.0;
-        surv.spawnTimer = baseInterval * eventMult * (0.75 + Math.random() * 0.5);
+        surv.spawnTimer = baseInterval * eventMult * diff.spawnRateMult * (0.75 + Math.random() * 0.5);
       }
     } else if (state.enemies.length === 0) {
       // Wave cleared!
@@ -1236,28 +1379,43 @@ export function stepSurvival(
       const nextEvent = pickWaveEventForWave(surv.wave);
       surv.waveEvent = nextEvent;
       surv.waveEventTimer = 2.0;
+      const diff = getPlayerCountDifficulty(state.players.length);
       const isBossWave = surv.wave % 5 === 0;
 
-      // Wave 31+ 4-Way Crossroad: Activate 4th Barricade (Bawah / Selatan)
-      if (surv.wave >= 31 && !surv.barricades.some((b) => b.id === 'bottom')) {
-        surv.barricades.push({
-          id: 'bottom',
-          label: 'BARRICADE BAWAH',
-          x: 434,
-          y: 395,
-          w: 92,
-          h: 26,
-          level: 1,
-          hp: BARRICADE_MAX_HP[1],
-          maxHp: BARRICADE_MAX_HP[1],
-          hitFlashTimer: 0,
-        });
-        state.soundQueue.push('pickup_heal');
+      // Wave 31+ 4-Way Crossroad: Activate 4th Barricade (Bawah / Selatan) + Warning
+      let unlocked4Way = false;
+      if (surv.wave >= 31) {
+        surv.laneWarnTimer = surv.wave === 31 ? 7.5 : 4.0;
+        if (!surv.barricades.some((b) => b.id === 'bottom')) {
+          surv.barricades.push({
+            id: 'bottom',
+            label: 'BARRICADE BAWAH',
+            x: Math.round(surv.core.x + 2),
+            y: 395,
+            w: 92,
+            h: 26,
+            level: 1,
+            hp: BARRICADE_MAX_HP[1],
+            maxHp: BARRICADE_MAX_HP[1],
+            hitFlashTimer: 0,
+          });
+          unlocked4Way = true;
+          state.soundQueue.push('pickup_heal');
+        }
+      }
+
+      // Wave 51+ Expanded Arena (1360px Wide Battlefield!)
+      let expandedNow = false;
+      if (surv.wave >= 51 && !surv.expandedArena) {
+        expandSurvivalArena(state);
+        expandedNow = true;
+        state.soundQueue.push('ult_start');
       }
 
       const { theme, locationName } = getThemeForWave(surv.wave);
       const changedMap = theme !== state.theme;
       state.theme = theme;
+      const midX = (state.arenaWidth || VIRTUAL_WIDTH) * 0.5;
 
       if (isBossWave) {
         let bossKind: EnemyKind = 'boss_koordinator';
@@ -1267,15 +1425,28 @@ export function stepSurvival(
           bossKind = 'boss_tunjungan';
         }
 
-        const boss = spawnEnemy(state, bossKind, 480, 155);
         const finalMult = surv.wave === MAX_SURVIVAL_WAVE ? 2.4 : 1.0;
-        const hpMult = (1 + (surv.wave - 1) * 0.18 + Math.max(0, surv.wave - 10) * 0.06) * finalMult;
+        const hpMult =
+          (1 + (surv.wave - 1) * 0.18 + Math.max(0, surv.wave - 10) * 0.06) *
+          finalMult *
+          diff.hpMult;
+
+        const isDoubleBoss = surv.wave >= 60 && surv.wave < MAX_SURVIVAL_WAVE && surv.wave % 10 === 0;
+        const bossX = isDoubleBoss ? midX - 240 : midX;
+        const boss = spawnEnemy(state, bossKind, bossX, 155);
         boss.maxHp = Math.round(boss.hp * hpMult);
         boss.hp = boss.maxHp;
 
+        if (isDoubleBoss) {
+          const boss2Kind: EnemyKind = bossKind === 'boss_suramadu' ? 'boss_tunjungan' : 'boss_suramadu';
+          const boss2 = spawnEnemy(state, boss2Kind, midX + 240, 155);
+          boss2.maxHp = Math.round(boss2.hp * hpMult * 0.85);
+          boss2.hp = boss2.maxHp;
+        }
+
         surv.zombiesRemainingToSpawn =
           (surv.wave === MAX_SURVIVAL_WAVE ? 16 : 6 + Math.min(10, Math.floor(surv.wave * 0.35))) +
-          (state.players.length - 1) * 2;
+          diff.countBonus;
         surv.spawnTimer = 1.2;
 
         state.soundQueue.push('ult_start');
@@ -1284,7 +1455,9 @@ export function stepSurvival(
         surv.mapBannerText =
           surv.wave === MAX_SURVIVAL_WAVE
             ? `👑 FINAL WAVE 100/100 • ${boss.name}! 👑`
-            : `🚨 WAVE ${surv.wave}/${MAX_SURVIVAL_WAVE} • BOSS: ${boss.name}! 🚨`;
+            : isDoubleBoss
+              ? `🚨 WAVE ${surv.wave} • DOUBLE BOSS INVASION! 🚨`
+              : `🚨 WAVE ${surv.wave}/${MAX_SURVIVAL_WAVE} • BOSS: ${boss.name}! 🚨`;
         surv.mapBannerTimer = 4.5;
         state.stageTitle =
           surv.wave === MAX_SURVIVAL_WAVE
@@ -1292,12 +1465,20 @@ export function stepSurvival(
             : `WAVE ${surv.wave}/${MAX_SURVIVAL_WAVE} • 🚨 BOSS INVASION 🚨`;
       } else {
         const rushExtra = nextEvent === 'rush_hour' ? 6 : 0;
-        surv.zombiesRemainingToSpawn = 5 + surv.wave * 2 + rushExtra + (state.players.length - 1) * 2;
+        surv.zombiesRemainingToSpawn = 5 + surv.wave * 2 + rushExtra + diff.countBonus;
         surv.spawnTimer = 0.8;
         state.stageTitle = `WAVE ${surv.wave}/${MAX_SURVIVAL_WAVE} • ${locationName}`;
 
         const evInfo = WAVE_EVENT_INFO[nextEvent];
-        if (changedMap) {
+        if (expandedNow) {
+          surv.mapBannerText = `🗺️ WAVE 51: ARENA DIPERLUAS (1360px)! MEDAN PERANG BESAR!`;
+          surv.mapBannerTimer = 4.5;
+          surv.core.hp = Math.min(surv.core.maxHp, surv.core.hp + 150);
+        } else if (unlocked4Way) {
+          surv.mapBannerText = `⚠️ WAVE 31: 4 JALUR TERBUKA! JAGA SISI SELATAN! ⚠️`;
+          surv.mapBannerTimer = 4.5;
+          state.soundQueue.push('ult_start');
+        } else if (changedMap) {
           state.soundQueue.push('ult_start');
           surv.mapBannerText = `PINDAH LOKASI: ${locationName}!`;
           surv.mapBannerTimer = 3.5;
@@ -1325,11 +1506,12 @@ export function stepSurvival(
     state.crateSpawnTimer -= dt;
     if (state.crateSpawnTimer <= 0) {
       state.crateSpawnTimer = crateInterval;
+      const coreCx = surv.core.x + surv.core.w * 0.5;
       const spots = [
-        { x: 330, y: 425 },
-        { x: 630, y: 425 },
-        { x: 340, y: 240 },
-        { x: 620, y: 240 },
+        { x: coreCx - 150, y: 425 },
+        { x: coreCx + 150, y: 425 },
+        { x: coreCx - 140, y: 240 },
+        { x: coreCx + 140, y: 240 },
       ];
       const s = spots[Math.floor(Math.random() * spots.length)];
       spawnCrate(state, s.x, s.y, 120);

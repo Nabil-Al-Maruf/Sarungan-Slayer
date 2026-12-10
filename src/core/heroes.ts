@@ -20,6 +20,8 @@ export interface HeroDef {
   ultDesc: string;
   ultImpactDesc: string;
   ultType: UltType;
+  passiveName: string;
+  passiveDesc: string;
 
   // Visual & Elemental Styles
   slashStyle: SlashStyle;
@@ -61,6 +63,8 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     ultDesc: 'Muter kaya gasing narik kabeh musuh ing badai',
     ultImpactDesc: 'Menyedot semua musuh ke pusat pusaran, lalu meledakkan mentalan besar (knockback 420) di akhir!',
     ultType: 'gasing',
+    passiveName: 'Semangat Pendekar',
+    passiveDesc: 'Hit kombo ke-3 memberi +25% Damage & +15% Move Speed selama 2 detik.',
     slashStyle: 'sarung_whip',
     sarungStyle: 'gulung_tempur',
     defaultElement: 'badai',
@@ -94,6 +98,8 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     ultDesc: 'Sambaran kilat langit berantai menyambar musuh di arena',
     ultImpactDesc: 'Melumpuhkan musuh (Stun Listrik 1.8 detik) + Bonus Eksekusi +40% Damage ke musuh sekarat (<50% HP)!',
     ultType: 'petir',
+    passiveName: 'Naluri Algojo',
+    passiveDesc: '+30% Damage ke musuh ber-HP < 40% & Dash melepas percikan listrik kecil di sekitar.',
     slashStyle: 'clurit_crescent',
     sarungStyle: 'sarung_celana',
     defaultElement: 'petir',
@@ -127,6 +133,8 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     ultDesc: 'Lompat dhuwur terus ngantem bumi mecah gletser es beku & membekukan lawan',
     ultImpactDesc: 'Pemecah Perisai (+50% Damage ke Boss & musuh tank) + Beku Total (Freeze Stun 1.8 detik) & duri es melontar!',
     ultType: 'gempa',
+    passiveName: 'Badan Wesi Kebal',
+    passiveDesc: 'Tahan banting -20% Damage diterima & membekukan musuh di sekitar tiap menerima serangan.',
     slashStyle: 'tinju_shockwave',
     sarungStyle: 'lipit_jawara',
     defaultElement: 'es',
@@ -160,6 +168,8 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     ultDesc: 'Arwah Naga Barong menerjang menembus musuh + pulihkan HP tim',
     ultImpactDesc: 'Menyapu mundur barisan musuh + meninggalkan jejak api suci + memulihkan +25% HP diri sendiri & kawan terdekat!',
     ultType: 'naga',
+    passiveName: 'Aura Karomah',
+    passiveDesc: '+15% pengisian Bar Ulti & otomatis pulihkan +4 HP ke diri + kawan terdekat tiap 5 detik.',
     slashStyle: 'bambu_radiant',
     sarungStyle: 'jubah_wali',
     defaultElement: 'suci',
@@ -193,6 +203,8 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     ultDesc: 'Nembak 3 roket artileri karbit + kawah api membara 3 detik',
     ultImpactDesc: '3 Ledakan Area Luas + meninggalkan Kawah Api di tanah yang membakar terus-menerus & memperlambat musuh!',
     ultType: 'mercon',
+    passiveName: 'Uang Keamanan & Mesiu',
+    passiveDesc: '+10% bonus Koin dari musuh & tiap tebasan ke-3 meledakkan petasan kecil di area.',
     slashStyle: 'mercon_burst',
     sarungStyle: 'lipit_dinas',
     defaultElement: 'api',
@@ -226,6 +238,8 @@ export const HERO_DEFS: Record<HeroId, HeroDef> = {
     ultDesc: 'Pusaran daun tajam & pita sutra 360° mengiris lebar & melontarkan musuh ke udara',
     ultImpactDesc: 'Menjuggle musuh terus-menerus di udara dengan pusaran daun tajam (tak bisa menyerang balik) + lemparan spiral!',
     ultType: 'selendang',
+    passiveName: 'Langkah Srikandi',
+    passiveDesc: 'Cooldown Dash 25% lebih cepat & serangan pertama setelah Dash +25% jangkauan +20% damage.',
     slashStyle: 'selendang_cyclone',
     sarungStyle: 'lilit_kebaya',
     defaultElement: 'daun',

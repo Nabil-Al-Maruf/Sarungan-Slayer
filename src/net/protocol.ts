@@ -1,6 +1,4 @@
 import type {
-  BrawlPlatform,
-  BrawlStageTheme,
   ComboUltState,
   GameState,
   HeroId,
@@ -15,7 +13,7 @@ import type {
 import type { ShopItemId } from '../modes/survival';
 
 export type MabarRole = 'coop' | 'stick' | 'monitor';
-export type MabarGameMode = 'survival' | 'brawl';
+export type MabarGameMode = 'survival';
 
 export interface LobbyPlayerInfo {
   id: string;
@@ -24,7 +22,6 @@ export interface LobbyPlayerInfo {
   heroId?: HeroId;
   role: MabarRole;
   isHost: boolean;
-  isBot?: boolean;
   pingMs?: number;
 }
 
@@ -52,8 +49,9 @@ export interface PlayerCompactRow {
   ultType?: UltType;
   buffCount: number;
   invulnTimer: number;
-  brawlStocks?: number;
-  brawlKos?: number;
+  basicLv?: number;
+  pecutLv?: number;
+  ultLv?: number;
   elem?: SlashElement;
   elemLv?: number;
   meleeTimer?: number;
@@ -82,25 +80,24 @@ export interface CompactGameSnapshot {
   seq: number;
   time: number;
   status: 'playing' | 'victory' | 'gameover';
-  gameMode?: 'survival' | 'brawl';
+  gameMode?: 'survival';
   theme?: MapTheme;
+  arenaWidth?: number;
   wave: number;
   waveEvent?: SurvivalWaveEvent;
   phase: 'wave' | 'intermission';
   intermissionTimer: number;
-  brawlRemainingTime?: number;
-  brawlWinnerId?: string;
-  brawlStageTheme?: BrawlStageTheme;
-  brawlPlatforms?: BrawlPlatform[];
+  laneWarnTimer?: number;
   koCount: number;
   core: {
+    x?: number;
     hp: number;
     maxHp: number;
     shieldActive: boolean;
     shieldHp: number;
     towerLevel: number;
   };
-  barricades: Array<{ id: string; hp: number; maxHp: number; level?: number }>;
+  barricades: Array<{ id: string; x?: number; hp: number; maxHp: number; level?: number }>;
   players: PlayerCompactRow[];
   enemies?: EnemyCompactRow[];
   projectiles?: Array<{ x: number; y: number; angle?: number; spin?: number; kind: string; color: string; radius: number }>;
@@ -126,15 +123,18 @@ export interface StickPersonalSnapshot {
   maxUlt: number;
   coins: number;
   reviveTickets?: number;
-  stocks?: number;
-  kos?: number;
-  gameMode?: 'survival' | 'brawl';
+  gameMode?: 'survival';
   wave: number;
   waveEvent?: SurvivalWaveEvent;
   phase: 'wave' | 'intermission';
   intermissionTimer: number;
   canShop: boolean;
+  coreX?: number;
+  basicLv?: number;
+  pecutLv?: number;
+  ultLv?: number;
   core?: {
+    x?: number;
     hp: number;
     maxHp: number;
     shieldActive: boolean;
@@ -172,7 +172,6 @@ export type NetMessage =
  */
 export function packGameSnapshot(state: GameState, seq: number): CompactGameSnapshot {
   const surv = state.survival;
-  const br = state.brawl;
   const players: PlayerCompactRow[] = state.players.map((p) => ({
     id: p.id,
     name: p.name,
@@ -197,8 +196,9 @@ export function packGameSnapshot(state: GameState, seq: number): CompactGameSnap
     ultType: p.ultType,
     buffCount: p.buffCount,
     invulnTimer: Math.round(p.invulnTimer * 10) / 10,
-    brawlStocks: p.brawlStocks,
-    brawlKos: p.brawlKos,
+    basicLv: p.basicUpgradeLv || 0,
+    pecutLv: p.pecutUpgradeLv || 0,
+    ultLv: p.ultUpgradeLv || 0,
     elem: p.slashElement,
     elemLv: p.slashElementLevel,
     meleeTimer: p.meleeTimer > 0 ? Math.round(p.meleeTimer * 100) / 100 : 0,
@@ -286,18 +286,17 @@ export function packGameSnapshot(state: GameState, seq: number): CompactGameSnap
     seq,
     time: Math.round(state.time * 100) / 100,
     status: state.status,
-    gameMode: state.mode === 'brawl' ? 'brawl' : 'survival',
+    gameMode: 'survival',
     theme: state.theme,
-    brawlRemainingTime: br ? Math.ceil(br.remainingTime) : undefined,
-    brawlWinnerId: br?.winnerId,
-    brawlStageTheme: br?.stageTheme,
-    brawlPlatforms: br?.platforms,
+    arenaWidth: state.arenaWidth,
     wave: surv?.wave || 1,
     waveEvent: surv?.waveEvent,
     phase: surv?.phase || 'wave',
     intermissionTimer: surv ? Math.ceil(surv.intermissionTimer) : 0,
+    laneWarnTimer: surv?.laneWarnTimer && surv.laneWarnTimer > 0 ? Math.round(surv.laneWarnTimer * 10) / 10 : 0,
     koCount: state.koCount,
     core: {
+      x: surv ? Math.round(surv.core.x) : 445,
       hp: surv ? Math.ceil(surv.core.hp) : 500,
       maxHp: surv ? surv.core.maxHp : 500,
       shieldActive: !!surv?.core.shieldActive,
@@ -306,6 +305,7 @@ export function packGameSnapshot(state: GameState, seq: number): CompactGameSnap
     },
     barricades: (surv?.barricades || []).map((b) => ({
       id: b.id,
+      x: Math.round(b.x),
       hp: Math.ceil(b.hp),
       maxHp: b.maxHp,
       level: b.level,

@@ -165,23 +165,19 @@ export interface PlayerState {
   ultActiveTimer: number;
   ultTickTimer: number;
 
-  // Hero Archetype & Brawl Stats
+  // Hero Archetype, Upgrades & Passive Stats
   heroId?: HeroId;
   slashStyle?: SlashStyle;
   sarungStyle?: SarungStyle;
   slashElement?: SlashElement;
   slashElementLevel?: number;
   unlockedElements?: Partial<Record<SlashElement, number>>;
-  brawlStocks?: number;
-  brawlKos?: number;
-  isBot?: boolean;
-  lastHitBy?: string;
-  lastHitTime?: number;
-  dropThroughTimer?: number;
-  coyoteTimer?: number;
-  jumpBufferTimer?: number;
-  botJumpTimer?: number;
-  isGrounded?: boolean;
+  basicUpgradeLv?: number;
+  pecutUpgradeLv?: number;
+  ultUpgradeLv?: number;
+  passiveTimer?: number;
+  passiveBuffTimer?: number;
+  passiveHitCounter?: number;
   comboResetTimer?: number;
   stunKind?: 'normal' | 'electric' | 'freeze';
   stunVisualTimer?: number;
@@ -353,8 +349,6 @@ export interface FloatingText {
   maxLife: number;
 }
 
-export type BrawlStageTheme = 'alun_alun' | 'atap_warga' | 'jembatan_kali';
-
 export type SoundEvent =
   | 'jump'
   | 'double_jump'
@@ -379,8 +373,7 @@ export type SoundEvent =
   | 'slash_es'
   | 'slash_daun'
   | 'slash_clurit'
-  | 'slash_tinju'
-  | 'smash_ball';
+  | 'slash_tinju';
 
 export interface StoryZone {
   triggerX: number;
@@ -449,31 +442,9 @@ export interface SurvivalState {
   barricades: BarricadeState[];
   mapBannerTimer: number;
   mapBannerText: string;
-}
-
-export interface BrawlPlatform {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  dropThrough?: boolean;
-}
-
-export interface BrawlState {
-  initialStocks: number;
-  matchDuration: number;
-  remainingTime: number;
-  winnerId?: string;
-  winnerName?: string;
-  stageTheme?: BrawlStageTheme;
-  platforms: BrawlPlatform[];
-  itemSpawnTimer: number;
-  ringOutBound: {
-    minX: number;
-    maxX: number;
-    minY: number;
-    maxY: number;
-  };
+  expandedArena?: boolean;
+  difficultyLabel?: string;
+  laneWarnTimer?: number;
 }
 
 export interface ComboUltParticipant {
@@ -526,7 +497,7 @@ export interface UltSyncEntry {
 }
 
 export interface GameState {
-  mode: 'sandbox' | 'story' | 'survival' | 'brawl';
+  mode: 'sandbox' | 'story' | 'survival';
   theme: MapTheme;
   stageNumber: 1 | 2 | 3;
   stageTitle: string;
@@ -542,7 +513,6 @@ export interface GameState {
 
   storyZones: StoryZone[];
   survival?: SurvivalState;
-  brawl?: BrawlState;
   obstacles: Obstacle[];
   players: PlayerState[];
   enemies: EnemyState[];

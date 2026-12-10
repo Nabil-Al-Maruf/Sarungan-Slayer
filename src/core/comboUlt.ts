@@ -240,8 +240,8 @@ export function registerUltActivationForCombo(
   state: GameState,
   player: PlayerState
 ): ComboUltState | null {
-  // Strictly Mabar Co-op Survival / 2+ players only (disabled in PvP Brawl!)
-  if (state.mode === 'brawl' || state.players.length < 2) return null;
+  // Strictly Mabar Co-op Survival / 2+ players only
+  if (state.players.length < 2) return null;
 
   const hDef = getHeroDef(player.heroId);
   const heroId: HeroId = player.heroId || hDef.id;
@@ -291,7 +291,7 @@ export function registerUltActivationForCombo(
         totalDuration: cutinDur + 1.3,
       };
       player.invulnTimer = Math.max(player.invulnTimer, cutinDur + 1.4);
-      state.soundQueue.push('smash_ball');
+      state.soundQueue.push('ult_start');
       return state.comboUlt;
     }
     return state.comboUlt;
@@ -337,7 +337,7 @@ export function registerUltActivationForCombo(
       centerY,
     };
 
-    state.soundQueue.push('smash_ball');
+    state.soundQueue.push('pickup_kopi');
     state.soundQueue.push('ult_start');
     state.shakeTimer = Math.max(state.shakeTimer, 0.4);
     state.shakeIntensity = Math.max(state.shakeIntensity, 8 + spec.tier * 2);
@@ -451,22 +451,7 @@ function applyComboUltImpact(state: GameState, cu: ComboUltState): void {
     }
   }
 
-  // 2. Brawl Mode: Launch non-participating opponents!
-  if (state.mode === 'brawl') {
-    for (const pl of state.players) {
-      if (participantIds.has(pl.id) || (pl.brawlStocks ?? 0) <= 0 || pl.invulnTimer > 0) continue;
-      const brawlDmg = 28 + tier * 10;
-      pl.hp = Math.max(0, pl.hp - brawlDmg);
-      pl.hitFlashTimer = 0.45;
-      const dir = pl.x >= cu.centerX ? 1 : -1;
-      pl.vx = dir * (420 + tier * 90);
-      pl.vy = -(380 + tier * 75);
-      pl.lastHitBy = cu.participants[0]?.playerId;
-      pl.lastHitTime = state.time;
-    }
-  }
-
-  // 3. Suci / 5x Penta Ultimate Team Heal Bonus!
+  // 2. Suci / 5x Penta Ultimate Team Heal Bonus!
   if (elements.has('suci') || tier === 5) {
     const healRatio = tier === 5 ? 1.0 : 0.35;
     for (const pl of state.players) {
@@ -487,7 +472,7 @@ function applyComboUltImpact(state: GameState, cu: ComboUltState): void {
   }
 
   // 4. Api Element: Spawn blazing fire craters around the impact center!
-  if (elements.has('api') && state.mode !== 'brawl') {
+  if (elements.has('api')) {
     const craterCount = Math.min(4, tier);
     for (let i = 0; i < craterCount; i++) {
       const a = (Math.PI * 2 * i) / craterCount;

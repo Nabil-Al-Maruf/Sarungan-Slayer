@@ -1,14 +1,21 @@
 import { HERO_DEFS, HERO_LIST, getHeroDef } from '../src/core/heroes';
 import { MAX_FPS, PLAYER_PALETTES, shouldRenderFrame } from '../src/core/constants';
 import type { GameState, HeroId, PlayerInput, SlashElement } from '../src/core/types';
-import { createBrawlState, stepBrawl } from '../src/modes/brawl';
-import { createSandboxState, cyclePlayerSlashElement, upgradePlayerSlashLevel } from '../src/modes/sandbox';
+import { createSandboxState, cyclePlayerSlashElement, stepSandbox, upgradePlayerSlashLevel } from '../src/modes/sandbox';
 import { createStoryState } from '../src/modes/story';
-import { buyShopItem, createSurvivalState } from '../src/modes/survival';
+import {
+  BASIC_UPGRADE_COST,
+  PECUT_UPGRADE_COST,
+  ULTI_UPGRADE_COST,
+  buyShopItem,
+  createSurvivalState,
+  expandSurvivalArena,
+  getPlayerCountDifficulty,
+  stepSurvival,
+} from '../src/modes/survival';
 import { resolveCombat, hitEnemy } from '../src/entities/combat';
-import { createPlayer, updatePlayer } from '../src/entities/player';
+import { createPlayer, damagePlayer, updatePlayer } from '../src/entities/player';
 import { spawnEnemy } from '../src/entities/enemyFactory';
-import { stepSurvival } from '../src/modes/survival';
 import {
   ZOMBIE_MATCHUPS,
   getHeroZombieMatchups,
@@ -247,40 +254,37 @@ console.log('\n=== TEST 6: Elemental Combat Effects in Combat Engine ===');
   assert(enemy4.vz >= 150, `Daun lifted enemy upward (vz = ${enemy4.vz})`);
 }
 
-console.log('\n=== TEST 7: Brawl Mode Hero Slash & Default Elements ===');
+console.log('\n=== TEST 7: Survival Hero Slash, Sarung & Default Elements ===');
 {
   // Verify all 6 heroes have 6 completely unique elements
   const uniqueElems = new Set(Object.values(HERO_DEFS).map((h) => h.defaultElement));
   assert(uniqueElems.size === 6, `All 6 heroes have 6 unique default elements (got ${uniqueElems.size})`);
 
-  const roster = [
-    { id: 'p1', name: 'Sakera', paletteIndex: 1, heroId: 'mat_clurit' as const, isBot: false },
-    { id: 'p2', name: 'Preman', paletteIndex: 2, heroId: 'bambang' as const, isBot: false },
-  ];
-  const state = createBrawlState(roster);
+  const state = createSurvivalState(0, [
+    { id: 'p1', name: 'Sakera', paletteIndex: 1, heroId: 'mat_clurit' },
+    { id: 'p2', name: 'Preman', paletteIndex: 2, heroId: 'bambang' },
+  ]);
   const p1 = state.players[0];
   const p2 = state.players[1];
 
   assert(p1.slashStyle === 'clurit_crescent', 'P1 has clurit_crescent slash style');
   assert(p1.sarungStyle === 'sarung_celana', 'P1 has sarung_celana silhouette');
-  assert(p1.slashElement === 'petir', 'Mat Clurit defaults to Petir element in brawl');
+  assert(getHeroDef(p1.heroId).defaultElement === 'petir', 'Mat Clurit signature element is Petir');
 
   assert(p2.slashStyle === 'tinju_shockwave', 'P2 has tinju_shockwave slash style');
   assert(p2.sarungStyle === 'lipit_jawara', 'P2 has lipit_jawara silhouette');
-  assert(p2.slashElement === 'es', 'Bang Bambang defaults to Es element in brawl');
+  assert(getHeroDef(p2.heroId).defaultElement === 'es', 'Bang Bambang signature element is Es');
 
-  // Melee attack in brawl
-  p1.x = 400; p1.y = 390;
-  p2.x = 440; p2.y = 390;
-  p2.invulnTimer = 0;
+  p1.coins = 200;
+  buyShopItem(state, p1, 'elem_petir');
   const inp1 = createBlankInput();
   inp1.meleePressed = true;
-  stepBrawl(state, { p1: inp1, p2: createBlankInput() }, 0.0167);
+  stepSurvival(state, { p1: inp1, p2: createBlankInput() }, 0.0167);
 
-  assert(state.slashes.length === 1, 'Brawl melee spawned slash');
-  const brawlSlash = state.slashes[0];
-  assert(brawlSlash.slashStyle === 'clurit_crescent', `Brawl slash has hero style: ${brawlSlash.slashStyle}`);
-  assert(brawlSlash.element === 'petir', `Brawl slash has elemental aura: ${brawlSlash.element}`);
+  assert(state.slashes.length === 1, 'Survival melee spawned slash');
+  const survSlash = state.slashes[0];
+  assert(survSlash.slashStyle === 'clurit_crescent', `Survival slash has hero style: ${survSlash.slashStyle}`);
+  assert(survSlash.element === 'petir', `Survival slash has elemental aura: ${survSlash.element}`);
 }
 
 console.log('\n=== TEST 8: HTML DOM Elements for Slash & Sarung Features ===');
@@ -365,29 +369,20 @@ console.log('\n=== TEST 10: Upgrade Player Slash Level in Dojo ===');
   assert(p.slashElementLevel === 1, 'Player slashElementLevel is 1');
 }
 
-console.log('\n=== TEST 11: Brawl Elemental Swing & Hit Particles + Badai Knockback ===');
+console.log('\n=== TEST 11: Elemental Swing & Hit Particles + Badai Knockback ===');
 {
-  const roster = [
-    { id: 'p1', name: 'Bima', paletteIndex: 0, heroId: 'bima' as const, isBot: false },
-    { id: 'p2', name: 'Opponent', paletteIndex: 1, heroId: 'mat_clurit' as const, isBot: false },
-  ];
-  const state = createBrawlState(roster);
+  const state = createSurvivalState(0, undefined, 'Bima', 'bima');
   const p1 = state.players[0];
-  const p2 = state.players[1];
-  p1.x = 400; p1.y = 390;
-  p2.x = 440; p2.y = 390;
-  p2.invulnTimer = 0;
+  const enemy = spawnEnemy(state, 'zombie_warga', p1.x + 36, p1.y);
   p1.slashElement = 'badai';
   p1.slashElementLevel = 2;
 
   const inp1 = createBlankInput();
   inp1.meleePressed = true;
-  stepBrawl(state, { p1: inp1, p2: createBlankInput() }, 0.0167);
+  stepSurvival(state, inp1, 0.0167);
 
-  // Particles must be emitted on elemental melee in Brawl mode
-  assert(state.particles.length > 0, `Brawl melee spawned particles (${state.particles.length} particles)`);
-  // Badai knockback multiplier applied
-  assert(p2.vx > 130, `Badai Lv.2 amplified knockback push (vx = ${p2.vx} > 130)`);
+  assert(state.particles.length > 0, `Elemental melee spawned particles (${state.particles.length} particles)`);
+  assert(enemy.vx > 130, `Badai Lv.2 amplified knockback push (vx = ${enemy.vx} > 130)`);
 }
 
 console.log('\n=== TEST 12: Network Snapshot Protocol Serializes Elements ===');
@@ -450,21 +445,11 @@ console.log('\n=== TEST 14: Zombie vs 6-Hero Strengths & Weaknesses ===');
 
 console.log('\n=== TEST 15: Mabar Co-op Synchronized Combo Ultimate (2x..6x + Hero Combos) ===');
 {
-  // 15A: Solo player pressing Ult does NOT trigger Combo Ultimate (and Brawl PvP disables Combo Ult)
+  // 15A: Solo player pressing Ult does NOT trigger Combo Ultimate
   const soloState = createSurvivalState(0, undefined, 'Solo', 'bima');
   soloState.players[0].ult = 100;
   const soloRes = registerUltActivationForCombo(soloState, soloState.players[0]);
   assert(soloRes === null && !soloState.comboUlt, 'Solo player Ult does NOT trigger Co-op Combo Ult');
-
-  const brawlNoCombo = createBrawlState([
-    { id: 'p1', name: 'A', paletteIndex: 0, heroId: 'bima', isBot: false },
-    { id: 'p2', name: 'B', paletteIndex: 1, heroId: 'mat_clurit', isBot: false },
-  ]);
-  brawlNoCombo.players[0].ult = 100;
-  brawlNoCombo.players[1].ult = 100;
-  const brawlRes1 = registerUltActivationForCombo(brawlNoCombo, brawlNoCombo.players[0]);
-  const brawlRes2 = registerUltActivationForCombo(brawlNoCombo, brawlNoCombo.players[1]);
-  assert(brawlRes1 === null && brawlRes2 === null && !brawlNoCombo.comboUlt, 'Brawl PvP disables Co-op Combo Ult');
 
   // 15B: 2 Players pressing Ult simultaneously trigger unique Duo Combo based on Hero pair!
   const coop2 = createSurvivalState(0, [
@@ -752,7 +737,7 @@ console.log('\n=== TEST 19: Procedural Texture Fallbacks & Full Render Smoke Tes
   assert(typeof texMod.getAsphaltPattern(mockCtx, true) === 'string', 'getAsphaltPattern returns fallback string cleanly');
   assert(typeof texMod.getRoofTilePattern(mockCtx, '#9a3412', '#6c240c') === 'string', 'getRoofTilePattern returns fallback string cleanly');
 
-  // Smoke-test renderGame across all 4 top-down map themes and 3 Brawl stage themes
+  // Smoke-test renderGame across all 4 top-down map themes including expanded 1360px arena
   const topThemes = ['tambak', 'tunjungan', 'suramadu', 'perempatan'] as const;
   for (const theme of topThemes) {
     const st = createSurvivalState(0, undefined, 'Tester', 'bima');
@@ -786,19 +771,6 @@ console.log('\n=== TEST 19: Procedural Texture Fallbacks & Full Render Smoke Tes
     spawnEnemy(st, 'zombie_dukun', 500, 310);
     renderGame(mockCtx, st, 'p1', false);
     assert(true, `renderGame completes cleanly on top-down theme: ${theme}`);
-  }
-
-  const brawlThemes = ['alun_alun', 'atap_warga', 'jembatan_kali'] as const;
-  for (const bTheme of brawlThemes) {
-    const bst = createBrawlState(
-      [
-        { id: 'p1', name: 'Bima', paletteIndex: 0, heroId: 'bima', isBot: false },
-        { id: 'p2', name: 'Clurit', paletteIndex: 1, heroId: 'mat_clurit', isBot: true },
-      ],
-      bTheme
-    );
-    renderGame(mockCtx, bst, 'p1', false);
-    assert(true, `renderGame completes cleanly on Brawl stage theme: ${bTheme}`);
   }
 }
 
@@ -835,16 +807,16 @@ console.log('\n=== TEST 20: Survival Warung Purchase System & Mabar Sync ===');
   p.knockedDown = false;
   p.hp = 40;
   const rHealOk = buyShopItem(st, p, 'es_teh_jumbo');
-  assert(rHealOk.ok && p.hp === p.maxHp && p.coins === 440, 'es_teh_jumbo heals player and deducts 110 Receh when HP < maxHp');
+  assert(rHealOk.ok && p.hp === p.maxHp && p.coins === 455, 'es_teh_jumbo heals player and deducts 95 Receh when HP < maxHp');
 
   // 3. kopi_pekat guards against full Ult
   p.ult = p.maxUlt;
   const rFullUlt = buyShopItem(st, p, 'kopi_pekat');
-  assert(!rFullUlt.ok && p.coins === 440, 'kopi_pekat rejected when Ult is already 100%');
+  assert(!rFullUlt.ok && p.coins === 455, 'kopi_pekat rejected when Ult is already 100%');
 
   p.ult = 20;
   const rUltOk = buyShopItem(st, p, 'kopi_pekat');
-  assert(rUltOk.ok && p.ult === p.maxUlt && p.coins === 280, 'kopi_pekat refills Ult to 100% and deducts 160 Receh');
+  assert(rUltOk.ok && p.ult === p.maxUlt && p.coins === 315, 'kopi_pekat refills Ult to 100% and deducts 140 Receh');
 
   // 4. Snapshot packs reviveTickets and barricade levels (including Wave 31+ bottom barricade)
   const rTicket = buyShopItem(st, p, 'tiket_revive');
@@ -1128,11 +1100,149 @@ console.log('\n=== TEST 23: Upgraded Combo Ult Cut-In/Finisher & Free Mixed-Role
   const mainTs = fs.readFileSync(path.resolve('src/main.ts'), 'utf-8');
 
   assert(serverJs.includes("socket.on('set_role'"), 'server.js handles live client set_role changes');
-  assert(serverJs.includes('for (let i = 1; i <= maxPlayers; i++)'), 'server.js starts fighter slots at p1 so Monitor hosts support full 5/6 fighters');
+  assert(serverJs.includes('for (let i = 1; i <= maxPlayers; i++)'), 'server.js starts fighter slots at p1 so Monitor hosts support full 5 fighters');
   assert(protoTs.includes("t: 'set_role'") && protoTs.includes("status?: 'playing' | 'victory' | 'gameover'"), 'protocol.ts supports set_role and StickPersonalSnapshot.status');
   assert(peerTs.includes('public sendSetRole(') && peerTs.includes("msg.t === 'set_role'"), 'localPeer.ts supports sendSetRole across transports');
   assert(htmlContent.includes('id="btn-pause-switch-role"'), 'index.html exposes mid-game Stick <-> Layar role switch button');
   assert(!mainTs.includes('btnRoleStick.click()') && !mainTs.includes('btnRoleCoop.click()'), 'setLocalPlayStyle does not override client join role selection');
+}
+
+console.log('\n=== TEST 24: v3.0.0 Major Overhaul (Unique Heroes, Passives, Upgrades, 1-5P Difficulty, Turret, Wave 31+/51+ Arena) ===');
+{
+  const serverJs = fs.readFileSync(path.resolve('server.js'), 'utf-8');
+  const peerTs = fs.readFileSync(path.resolve('src/net/localPeer.ts'), 'utf-8');
+  const htmlContent = fs.readFileSync(path.resolve('index.html'), 'utf-8');
+
+  // 24A: Brawl completely removed & Unique Hero Lock present in server + localPeer + UI
+  assert(!fs.existsSync(path.resolve('src/modes/brawl.ts')), 'src/modes/brawl.ts is completely removed');
+  assert(!htmlContent.includes('brawl-victory-overlay') && !htmlContent.includes('btn-play-brawl'), 'HTML contains zero Brawl UI');
+  assert(serverJs.includes('takenHeroes') && serverJs.includes('takenByOther'), 'server.js enforces unique Hero lock per Mabar room');
+  assert(peerTs.includes('takenHeroes') && peerTs.includes('takenByOther'), 'localPeer.ts enforces unique Hero lock per Mabar room');
+
+  // 24B: 6 Unique Hero Passives defined & active in combat/player
+  assert(HERO_LIST.every((h) => h.passiveName.length > 0 && h.passiveDesc.length > 0), 'All 6 heroes define passiveName & passiveDesc');
+
+  const stPass = createSurvivalState(0, undefined, 'Bima', 'bima');
+  const bimaP = stPass.players[0];
+  bimaP.meleeComboStep = 2;
+  bimaP.meleeSwingId = 5;
+  bimaP.meleeTimer = 0.14;
+  const dummyZ = spawnEnemy(stPass, 'zombie_warga', bimaP.x + 28, bimaP.y);
+  dummyZ.hp = 500;
+  dummyZ.maxHp = 500;
+  resolveCombat(stPass, 0.016);
+  assert((bimaP.passiveBuffTimer || 0) > 1.5, 'Cak Bima 3rd-hit passive activates movement speed & damage buff');
+
+  const stMat = createSurvivalState(0, undefined, 'Sakera', 'mat_clurit');
+  const matP = stMat.players[0];
+  const lowZ = spawnEnemy(stMat, 'zombie_warga', matP.x + 30, matP.y);
+  lowZ.maxHp = 200;
+  lowZ.hp = 50; // < 40% HP execute threshold
+  matP.meleeTimer = 0.14;
+  matP.meleeSwingId = 9;
+  resolveCombat(stMat, 0.016);
+  assert(lowZ.hp < 50 - 20, `Mat Clurit <40% HP execute passive dealt bonus damage (remaining hp=${lowZ.hp})`);
+
+  const stBam = createSurvivalState(0, undefined, 'Bambang', 'bambang');
+  const bamP = stBam.players[0];
+  const nearAttacker = spawnEnemy(stBam, 'zombie_warga', bamP.x + 30, bamP.y);
+  damagePlayer(stBam, bamP, 50, 1, 0);
+  assert(bamP.hp === bamP.maxHp - 40, `Bang Bambang -20% DR passive mitigated 50 dmg to 40 (hp=${bamP.hp}/${bamP.maxHp})`);
+  assert(nearAttacker.stunKind === 'freeze' && nearAttacker.stunTimer > 0, 'Bang Bambang counter-froze nearby attacker');
+
+  // 24C: Warung Basic, Pecut & Ulti Upgrades Lv.0->5 & Snapshot Serialization
+  const stUp = createSurvivalState(0, undefined, 'Upgrader', 'bima');
+  const upP = stUp.players[0];
+  upP.coins = 5000;
+  const bRes = buyShopItem(stUp, upP, 'upgrade_basic');
+  assert(bRes.ok && upP.basicUpgradeLv === 1 && upP.coins === 5000 - BASIC_UPGRADE_COST[0], 'upgrade_basic upgrades to Lv.1 & deducts cost');
+  const pRes = buyShopItem(stUp, upP, 'upgrade_pecut');
+  const uRes = buyShopItem(stUp, upP, 'upgrade_ulti');
+  assert(pRes.ok && upP.pecutUpgradeLv === 1, 'upgrade_pecut upgrades to Lv.1');
+  assert(uRes.ok && upP.ultUpgradeLv === 1 && upP.coins === 5000 - BASIC_UPGRADE_COST[0] - PECUT_UPGRADE_COST[0] - ULTI_UPGRADE_COST[0], 'upgrade_ulti upgrades to Lv.1 & deducts all 3 upgrade costs accurately');
+  const upSnap = packGameSnapshot(stUp, 2);
+  assert(upSnap.players[0].basicLv === 1 && upSnap.players[0].pecutLv === 1 && upSnap.players[0].ultLv === 1, 'Snapshot serializes basicLv, pecutLv, ultLv');
+
+  // 24D: Dynamic 1-5 Player Difficulty Scaling
+  const d1 = getPlayerCountDifficulty(1);
+  const d3 = getPlayerCountDifficulty(3);
+  const d5 = getPlayerCountDifficulty(5);
+  assert(d1.hpMult < d3.hpMult && d3.hpMult < d5.hpMult && d5.countBonus > d1.countBonus, 'Difficulty scales progressively for 1-5 players');
+
+  // 24E: Modified Turret Lv.2 Twin Bolts, Lv.3 Meriam AoE & Lv.4 Tesla Chain Stun
+  const stTur = createSurvivalState(0, undefined, 'Defender', 'pak_rt');
+  const sTur = stTur.survival!;
+  const zTur = spawnEnemy(stTur, 'zombie_warga', sTur.core.x + 120, sTur.core.y);
+  zTur.hp = 500;
+  sTur.core.towerLevel = 2;
+  sTur.core.towerActive = true;
+  sTur.core.towerCooldown = 0;
+  stepSurvival(stTur, createBlankInput(), 0.016);
+  assert(stTur.projectiles.filter((pr) => pr.ownerId === 'tower').length === 2, 'Turret Lv.2 fires twin bolts');
+
+  stTur.projectiles = [];
+  sTur.core.towerLevel = 3;
+  sTur.core.towerCooldown = 0;
+  stepSurvival(stTur, createBlankInput(), 0.016);
+  assert(stTur.projectiles.some((pr) => pr.ownerId === 'tower' && pr.kind === 'mercon_bomb'), 'Turret Lv.3 fires AoE mercon_bomb mortar');
+
+  stTur.projectiles = [];
+  sTur.core.towerLevel = 4;
+  sTur.core.towerCooldown = 0;
+  stepSurvival(stTur, createBlankInput(), 0.016);
+  assert(stTur.projectiles.filter((pr) => pr.ownerId === 'tower' && pr.color === '#38bdf8').length === 3, 'Turret Lv.4 fires 3-way Tesla electric bolts');
+
+  // 24F: Wave 31+ 4-Way Warning & Wave 51+ 1360px Expanded Arena + renderGame smoke check
+  const stExp = createSurvivalState(0, undefined, 'Veteran', 'bima');
+  const sx = stExp.survival!;
+  sx.wave = 50;
+  sx.phase = 'intermission';
+  sx.intermissionTimer = 0.01;
+  stepSurvival(stExp, createBlankInput(), 0.05);
+  assert(sx.wave === 51 && sx.expandedArena === true && stExp.arenaWidth === 1360, `Wave 51 expands arena to 1360px (got ${stExp.arenaWidth})`);
+  assert((sx.laneWarnTimer || 0) > 0 && sx.barricades.some((b) => b.id === 'bottom'), 'Wave 31+ sets 4-way warning timer & bottom barricade');
+  assert(sx.core.x > 550, `Expanded arena re-centered Pos Warkop (core.x=${sx.core.x})`);
+  const { renderGame } = await import('../src/render/renderer');
+  const noop = () => {};
+  const gradStub = () => ({ addColorStop: noop });
+  const expMockCtx = {
+    fillStyle: '#000',
+    strokeStyle: '#000',
+    lineWidth: 1,
+    lineCap: 'butt',
+    lineJoin: 'miter',
+    globalAlpha: 1,
+    font: '10px sans-serif',
+    textAlign: 'left',
+    save: noop,
+    restore: noop,
+    clearRect: noop,
+    translate: noop,
+    scale: noop,
+    rotate: noop,
+    beginPath: noop,
+    closePath: noop,
+    moveTo: noop,
+    lineTo: noop,
+    quadraticCurveTo: noop,
+    arc: noop,
+    ellipse: noop,
+    rect: noop,
+    roundRect: noop,
+    fill: noop,
+    stroke: noop,
+    fillRect: noop,
+    strokeRect: noop,
+    fillText: noop,
+    strokeText: noop,
+    setLineDash: noop,
+    drawImage: noop,
+    createLinearGradient: gradStub,
+    createRadialGradient: gradStub,
+    createPattern: () => null,
+  } as unknown as CanvasRenderingContext2D;
+  renderGame(expMockCtx, stExp, 'p1', false);
+  assert(true, 'renderGame completes cleanly on expanded 1360px Wave 51+ arena');
 }
 
 console.log('\n=============================================');

@@ -81,6 +81,8 @@ function generateRoomCode() {
   return res;
 }
 
+const HERO_POOL = ['bima', 'mat_clurit', 'bambang', 'gus_dimas', 'pak_rt', 'mbak_sri'];
+
 function getLobbyPlayersList(room) {
   return Array.from(room.players.values()).map((p) => ({
     id: p.id,
@@ -89,7 +91,6 @@ function getLobbyPlayersList(room) {
     heroId: p.heroId,
     role: p.role,
     isHost: p.isHost,
-    isBot: !!p.isBot,
     pingMs: p.pingMs || 0,
   }));
 }
@@ -119,7 +120,7 @@ io.on('connection', (socket) => {
       code: roomCode,
       hostSocketId: socket.id,
       hostRole: role,
-      mode: mode || 'survival',
+      mode: 'survival',
       players: new Map(),
     };
 
@@ -167,9 +168,8 @@ io.on('connection', (socket) => {
       return;
     }
 
-    // Survival Co-op max 5 players; Brawl PvP max 6 players
-    // Start at i = 1 so when Host is 'monitor' (id='monitor'), p1..p5/p6 all fit!
-    const maxPlayers = room.mode === 'survival' ? 5 : 6;
+    // Survival Co-op max 5 players; start at i = 1 so Host Monitor + p1..p5 fit!
+    const maxPlayers = 5;
     const usedIds = new Set(Array.from(room.players.values()).map((p) => p.id));
     let nextId = '';
     for (let i = 1; i <= maxPlayers; i++) {
@@ -187,11 +187,22 @@ io.on('connection', (socket) => {
       return;
     }
 
+    // Enforce unique Hero in Mabar room: auto-assign first available hero if requested one is taken
+    const takenHeroes = new Set(
+      Array.from(room.players.values())
+        .filter((p) => p.id !== 'monitor' && p.heroId)
+        .map((p) => p.heroId)
+    );
+    const assignedHero =
+      heroId && !takenHeroes.has(heroId)
+        ? heroId
+        : HERO_POOL.find((h) => !takenHeroes.has(h)) || 'bima';
+
     const newPlayer = {
       id: nextId,
       name: playerName || `Arek ${nextId.toUpperCase()}`,
       paletteIndex,
-      heroId,
+      heroId: assignedHero,
       role,
       isHost: false,
       socketId: socket.id,
@@ -216,7 +227,7 @@ io.on('connection', (socket) => {
     });
   });
 
-  // 3. Hero Picking
+  // 3. Hero Picking (Unique Hero Lock per Mabar Room)
   socket.on('pick_hero', (data) => {
     const mapping = socketToRoom.get(socket.id);
     if (!mapping) return;
@@ -225,7 +236,19 @@ io.on('connection', (socket) => {
     const player = room.players.get(mapping.playerId);
     if (!player) return;
 
-    player.heroId = data.heroId;
+    const requestedHero = data?.heroId;
+    if (!requestedHero) return;
+    const takenByOther = Array.from(room.players.values()).some(
+      (p) => p.id !== player.id && p.id !== 'monitor' && p.heroId === requestedHero
+    );
+    if (takenByOther) {
+      socket.emit('status_error', {
+        message: 'Hero ini sudah dipilih pemain lain! Pilih hero yang belum terpakai.',
+      });
+      return;
+    }
+
+    player.heroId = requestedHero;
     io.to(room.code).emit('lobby_update', {
       roomCode: room.code,
       players: getLobbyPlayersList(room),
@@ -233,14 +256,14 @@ io.on('connection', (socket) => {
     });
   });
 
-  // 4. Set Mode (Host only)
-  socket.on('set_mode', (data) => {
+  // 4. Set Mode (Host only — Survival Co-op)
+  socket.on('set_mode', () => {
     const mapping = socketToRoom.get(socket.id);
     if (!mapping) return;
     const room = rooms.get(mapping.roomCode);
     if (!room || room.hostSocketId !== socket.id) return;
 
-    room.mode = data.mode;
+    room.mode = 'survival';
     io.to(room.code).emit('lobby_update', {
       roomCode: room.code,
       players: getLobbyPlayersList(room),
@@ -266,78 +289,7 @@ io.on('connection', (socket) => {
     });
   });
 
-  // 5. Add Bot (Host only, up to 6 players)
-  socket.on('add_bot', (data) => {
-    const mapping = socketToRoom.get(socket.id);
-    if (!mapping) return;
-    const room = rooms.get(mapping.roomCode);
-    if (!room || room.hostSocketId !== socket.id) return;
-
-    const usedIds = new Set(Array.from(room.players.values()).map((p) => p.id));
-    let nextId = '';
-    let slotNum = 1;
-    for (let i = 1; i <= 6; i++) {
-      const candidate = `p${i}`;
-      if (!usedIds.has(candidate)) {
-        nextId = candidate;
-        slotNum = i;
-        break;
-      }
-    }
-    if (!nextId) return;
-
-    const usedPals = new Set(Array.from(room.players.values()).map((p) => p.paletteIndex));
-    let botPal = 1;
-    for (let i = 0; i < 6; i++) {
-      if (!usedPals.has(i)) {
-        botPal = i;
-        break;
-      }
-    }
-
-    const heroKeys = ['bima', 'mat_clurit', 'bambang', 'gus_dimas', 'pak_rt', 'mbak_sri'];
-    const chosenHero = data?.heroId || heroKeys[(slotNum - 1) % heroKeys.length];
-
-    room.players.set(nextId, {
-      id: nextId,
-      name: `BOT ${slotNum} (${chosenHero.toUpperCase()})`,
-      paletteIndex: botPal,
-      heroId: chosenHero,
-      role: 'coop',
-      isHost: false,
-      isBot: true,
-      pingMs: 0,
-    });
-
-    io.to(room.code).emit('lobby_update', {
-      roomCode: room.code,
-      players: getLobbyPlayersList(room),
-      mode: room.mode,
-    });
-  });
-
-  // 6. Remove Bot (Host only)
-  socket.on('remove_bot', () => {
-    const mapping = socketToRoom.get(socket.id);
-    if (!mapping) return;
-    const room = rooms.get(mapping.roomCode);
-    if (!room || room.hostSocketId !== socket.id) return;
-
-    let botKey = null;
-    for (const [key, p] of room.players) {
-      if (p.isBot) botKey = key;
-    }
-    if (botKey) {
-      room.players.delete(botKey);
-      io.to(room.code).emit('lobby_update', {
-        roomCode: room.code,
-        players: getLobbyPlayersList(room),
-        mode: room.mode,
-      });
-    }
-  });
-
-  // 7. Start Game (Host only)
+  // 5. Start Game (Host only)
   socket.on('start_game', () => {
     const mapping = socketToRoom.get(socket.id);
     if (!mapping) return;

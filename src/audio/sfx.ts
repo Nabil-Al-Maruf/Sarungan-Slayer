@@ -13,7 +13,7 @@ export class ProceduralAudio {
   private sfxMuted = false;
   private bgmEnabled = false;
   private bgmAudio: HTMLAudioElement | null = null;
-  private bgmTrack: 'menu' | 'story' | 'mabar' | 'brawl' = 'menu';
+  private bgmTrack: 'menu' | 'story' | 'mabar' = 'menu';
   private bgmTrackUrl = './audio/bgm/menu_theme.mp3';
   private bgmTimer: number | null = null;
   private bgmStep = 0;
@@ -39,7 +39,6 @@ export class ProceduralAudio {
     slash_tinju: './audio/sfx/slash_tinju.ogg',
     slash_api: './audio/sfx/slash_api.ogg',
     slash_suci: './audio/sfx/slash_suci.ogg',
-    smash_ball: './audio/sfx/smash_ball.ogg',
   };
 
   public unlock(): void {
@@ -340,20 +339,6 @@ export class ProceduralAudio {
         return (subBoom + punchSlap) * env * 0.62;
       })
     );
-
-    // 12. Smash Ball / Kendi Emas Shatter Fanfare
-    this.buffers.set(
-      'smash_ball',
-      makeBuf(0.48, (t) => {
-        const env = Math.exp(-t * 5.5);
-        // Ascending sacred arpeggio: C5 -> E5 -> G5 -> C6
-        const f = t < 0.1 ? 523.25 : t < 0.2 ? 659.25 : t < 0.3 ? 783.99 : 1046.5;
-        const bell = Math.sin(2 * Math.PI * f * t) * 0.55 + Math.sin(2 * Math.PI * f * 2 * t) * 0.25;
-        const subBass = Math.sin(2 * Math.PI * (90 * Math.exp(-t * 4) + 40) * t) * 0.45;
-        const shimmer = (Math.random() * 2 - 1) * 0.2;
-        return (bell + subBass + shimmer) * env * 0.65;
-      })
-    );
   }
 
   public isSfxMuted(): boolean {
@@ -380,12 +365,11 @@ export class ProceduralAudio {
     return this.bgmEnabled;
   }
 
-  public setBgmTrack(track: 'menu' | 'story' | 'mabar' | 'brawl'): void {
-    const trackUrls: Record<'menu' | 'story' | 'mabar' | 'brawl', string> = {
+  public setBgmTrack(track: 'menu' | 'story' | 'mabar'): void {
+    const trackUrls: Record<'menu' | 'story' | 'mabar', string> = {
       menu: './audio/bgm/menu_theme.mp3',
       story: './audio/bgm/battle_theme.mp3',
       mabar: './audio/bgm/mabar_theme.mp3',
-      brawl: './audio/bgm/brawl_theme.mp3',
     };
     const nextUrl = trackUrls[track] || trackUrls.menu;
     this.bgmTrack = track;
@@ -419,7 +403,7 @@ export class ProceduralAudio {
   private startFallbackBgm(): void {
     if (this.bgmTimer !== null) return;
     const patterns: Record<
-      'menu' | 'story' | 'mabar' | 'brawl',
+      'menu' | 'story' | 'mabar',
       { bass: number[]; lead: number[]; tempoMs: number }
     > = {
       menu: {
@@ -436,11 +420,6 @@ export class ProceduralAudio {
         bass: [98.0, 98.0, 116.54, 130.81, 98.0, 146.83, 130.81, 116.54],
         lead: [392.0, 466.16, 523.25, 587.33, 698.46, 587.33, 523.25, 466.16],
         tempoMs: 155,
-      },
-      brawl: {
-        bass: [123.47, 146.83, 164.81, 146.83, 123.47, 185.0, 164.81, 146.83],
-        lead: [493.88, 587.33, 659.25, 739.99, 659.25, 587.33, 493.88, 440.0],
-        tempoMs: 140,
       },
     };
     const pat = patterns[this.bgmTrack] || patterns.menu;

@@ -710,7 +710,7 @@ export class LocalPeerManager {
     sendReply: (msg: NetMessage) => void
   ): void {
     if (msg.t === 'join') {
-      const maxPlayers = this.gameMode === 'survival' ? 5 : 6;
+      const maxPlayers = 5;
       const usedIds = new Set(this.lobbyPlayers.map((p) => p.id));
       let nextId = '';
       for (let i = 1; i <= maxPlayers; i++) {
@@ -725,11 +725,20 @@ export class LocalPeerManager {
         return;
       }
 
+      const heroPool: HeroId[] = ['bima', 'mat_clurit', 'bambang', 'gus_dimas', 'pak_rt', 'mbak_sri'];
+      const takenHeroes = new Set(
+        this.lobbyPlayers.filter((p) => p.id !== 'monitor' && p.heroId).map((p) => p.heroId as HeroId)
+      );
+      const assignedHero: HeroId =
+        msg.heroId && !takenHeroes.has(msg.heroId)
+          ? msg.heroId
+          : heroPool.find((h) => !takenHeroes.has(h)) || 'bima';
+
       const newPlayer: LobbyPlayerInfo = {
         id: nextId,
         name: msg.name || `Arek ${nextId.toUpperCase()}`,
         paletteIndex: msg.pal,
-        heroId: msg.heroId || 'bima',
+        heroId: assignedHero,
         role: msg.role,
         isHost: false,
         pingMs: 0,
@@ -762,11 +771,18 @@ export class LocalPeerManager {
       const playerId = getPlayerId();
       const pl = this.lobbyPlayers.find((p) => p.id === playerId);
       if (pl) {
+        const takenByOther = this.lobbyPlayers.some(
+          (p) => p.id !== pl.id && p.id !== 'monitor' && p.heroId === msg.heroId
+        );
+        if (takenByOther) {
+          sendReply({ t: 'toast', message: 'Hero sudah dipakai pemain lain! Pilih hero lain.' });
+          return;
+        }
         pl.heroId = msg.heroId;
         this.broadcastLobbyUpdate();
       }
     } else if (msg.t === 'set_mode') {
-      this.gameMode = msg.mode;
+      this.gameMode = 'survival';
       this.broadcastLobbyUpdate();
     } else if (msg.t === 'ping') {
       sendReply({ t: 'pong', timestamp: msg.timestamp });
@@ -911,6 +927,14 @@ export class LocalPeerManager {
   }
 
   public sendPickHero(heroId: HeroId): void {
+    const takenByOther = this.lobbyPlayers.some(
+      (p) => p.id !== this.localPlayerId && p.id !== 'monitor' && p.heroId === heroId
+    );
+    if (takenByOther) {
+      this.callbacks.onStatus('Hero ini sudah dipilih pemain lain! Pilih hero lain.');
+      return;
+    }
+
     this.selectedHeroId = heroId;
     const me = this.lobbyPlayers.find((p) => p.id === this.localPlayerId);
     if (me) me.heroId = heroId;
@@ -919,6 +943,7 @@ export class LocalPeerManager {
       this.socket.emit('pick_hero', { heroId });
     } else {
       if (this.isHost) {
+        this.callbacks.onLobbyUpdate(this.roomCode, this.lobbyPlayers, this.localPlayerId, true, this.gameMode);
         this.broadcastLobbyUpdate();
       } else {
         this.sendToHost({ t: 'pick_hero', heroId });
@@ -926,15 +951,15 @@ export class LocalPeerManager {
     }
   }
 
-  public sendSetGameMode(mode: MabarGameMode): void {
-    this.gameMode = mode;
+  public sendSetGameMode(_mode: MabarGameMode): void {
+    this.gameMode = 'survival';
     if (this.transport === 'socket.io' && this.socket) {
-      this.socket.emit('set_mode', { mode });
+      this.socket.emit('set_mode', { mode: 'survival' });
     } else {
       if (this.isHost) {
         this.broadcastLobbyUpdate();
       } else {
-        this.sendToHost({ t: 'set_mode', mode });
+        this.sendToHost({ t: 'set_mode', mode: 'survival' });
       }
     }
   }
@@ -951,76 +976,6 @@ export class LocalPeerManager {
       this.socket.emit('set_role', { role });
     } else {
       this.sendToHost({ t: 'set_role', role });
-    }
-  }
-
-  public addBot(heroId?: HeroId): void {
-    if (!this.isHost) return;
-    if (this.transport === 'socket.io' && this.socket) {
-      this.socket.emit('add_bot', { heroId });
-      return;
-    }
-
-    // PeerJS / Bluetooth fallback bot management
-    const usedIds = new Set(this.lobbyPlayers.map((p) => p.id));
-    let nextId = '';
-    let slotNum = 1;
-    for (let i = 1; i <= 6; i++) {
-      const candidate = `p${i}`;
-      if (!usedIds.has(candidate)) {
-        nextId = candidate;
-        slotNum = i;
-        break;
-      }
-    }
-    if (!nextId) return;
-
-    const usedPals = new Set(this.lobbyPlayers.map((p) => p.paletteIndex));
-    let botPal = 1;
-    for (let i = 0; i < 6; i++) {
-      if (!usedPals.has(i)) {
-        botPal = i;
-        break;
-      }
-    }
-
-    const heroKeys: HeroId[] = ['bima', 'mat_clurit', 'bambang', 'gus_dimas', 'pak_rt', 'mbak_sri'];
-    const chosenHero = heroId || heroKeys[(slotNum - 1) % heroKeys.length];
-
-    this.lobbyPlayers.push({
-      id: nextId,
-      name: `BOT ${slotNum} (${chosenHero.toUpperCase()})`,
-      paletteIndex: botPal,
-      heroId: chosenHero,
-      role: 'coop',
-      isHost: false,
-      isBot: true,
-      pingMs: 0,
-    });
-
-    this.callbacks.onLobbyUpdate(this.roomCode, this.lobbyPlayers, this.localPlayerId, true, this.gameMode);
-    this.broadcastLobbyUpdate();
-  }
-
-  public removeBot(): void {
-    if (!this.isHost) return;
-    if (this.transport === 'socket.io' && this.socket) {
-      this.socket.emit('remove_bot');
-      return;
-    }
-
-    // PeerJS fallback
-    let botIdx = -1;
-    for (let i = this.lobbyPlayers.length - 1; i >= 0; i--) {
-      if (this.lobbyPlayers[i].isBot) {
-        botIdx = i;
-        break;
-      }
-    }
-    if (botIdx !== -1) {
-      this.lobbyPlayers.splice(botIdx, 1);
-      this.callbacks.onLobbyUpdate(this.roomCode, this.lobbyPlayers, this.localPlayerId, true, this.gameMode);
-      this.broadcastLobbyUpdate();
     }
   }
 
@@ -1170,7 +1125,8 @@ export class LocalPeerManager {
   }
 
   private buildStickSnapshot(snap: CompactGameSnapshot, pState: CompactGameSnapshot['players'][number]): StickPersonalSnapshot {
-    const nearPosWarkop = Math.hypot(pState.x - 480, pState.y - 313) <= 155;
+    const coreCenterX = snap.core.x !== undefined ? snap.core.x + 35 : 480;
+    const nearPosWarkop = Math.hypot(pState.x - coreCenterX, pState.y - 313) <= 155;
     return {
       t: 'stick_snap',
       seq: snap.seq,
@@ -1183,13 +1139,15 @@ export class LocalPeerManager {
       maxUlt: pState.maxUlt,
       coins: pState.coins,
       reviveTickets: pState.reviveTickets ?? 0,
-      stocks: pState.brawlStocks,
-      kos: pState.brawlKos,
-      gameMode: snap.gameMode,
+      gameMode: 'survival',
       wave: snap.wave,
       phase: snap.phase,
       intermissionTimer: snap.intermissionTimer,
-      canShop: snap.gameMode !== 'brawl' && (snap.phase === 'intermission' || nearPosWarkop),
+      canShop: snap.phase === 'intermission' || nearPosWarkop,
+      coreX: snap.core.x,
+      basicLv: pState.basicLv || 0,
+      pecutLv: pState.pecutLv || 0,
+      ultLv: pState.ultLv || 0,
       core: snap.core,
       barricades: snap.barricades,
       elem: pState.elem,
@@ -1207,7 +1165,7 @@ export class LocalPeerManager {
 
       // 2. Emit lightweight stick personal snapshots directly to each phone controller
       for (const pl of this.lobbyPlayers) {
-        if (pl.role === 'stick' && !pl.isHost && !pl.isBot) {
+        if (pl.role === 'stick' && !pl.isHost) {
           const pState = snap.players.find((p) => p.id === pl.id);
           if (pState) {
             const stickSnap = this.buildStickSnapshot(snap, pState);

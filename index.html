@@ -72,9 +72,6 @@
           </div>
         </header>
 
-        <!-- Brawl Mode 6-Player Live Scoreboard Strip -->
-        <div id="brawl-scoreboard-strip" class="brawl-scoreboard-strip hidden"></div>
-
         <!-- Landscape Hint Bar (Desktop only) -->
         <div id="desktop-hints" class="desktop-hints">
           <span><b>WASD/Panah</b> Gerak 8-Arah</span>
@@ -235,8 +232,8 @@
             <div id="menu-play-view" class="menu-view scenic-subpanel subpanel-play hidden">
               <div class="subpanel-header">
                 <span class="subpanel-eyebrow eyebrow-gold">🎮 ARENA PERMAINAN</span>
-                <h2 class="subpanel-title-lg">PILIH MODE MAIN</h2>
-                <p class="subpanel-subtitle">Pilih petualangan solo, survival warkop, tawuran brawl, atau latihan</p>
+                <h2 class="subpanel-title-lg">PILIH PENDEKAR &amp; MODE</h2>
+                <p class="subpanel-subtitle">Langkah mudah: 1) Isi nama &amp; pilih Pendekar, 2) Pilih mode main!</p>
               </div>
 
               <div class="subpanel-body">
@@ -255,7 +252,7 @@
                 <!-- Hero Selection in Play Mode -->
                 <div class="play-hero-selection-panel">
                   <div class="play-hero-header">
-                    <span class="play-hero-title">⚔️ PILIH PENDEKAR:</span>
+                    <span class="play-hero-title"><span class="menu-step-badge">LANGKAH 1</span>⚔️ PILIH PENDEKAR:</span>
                     <div class="play-hero-header-right">
                       <span id="play-hero-active-badge" class="play-hero-active-badge">Cak Bima • Balanced</span>
                       <button id="btn-play-hero-info" class="play-hero-info-btn" title="Lihat Penjelasan Lengkap 6 Hero">📖 INFO HERO</button>
@@ -287,8 +284,14 @@
                       <span class="hero-card-name">Sri</span>
                     </button>
                   </div>
+                  <div class="hero-passive-box" id="play-hero-passive">
+                    🌟 <strong>Pasif — Semangat Pendekar:</strong> Hit kombo ke-3 memberi +25% Damage &amp; +15% Move Speed selama 2 detik.
+                  </div>
                 </div>
 
+                <div class="play-hero-header" style="margin: 8px 0 4px 0">
+                  <span class="play-hero-title"><span class="menu-step-badge">LANGKAH 2</span>🎮 PILIH MODE BERMAIN:</span>
+                </div>
                 <div class="title-menu-stack mode-select-stack">
                   <button id="btn-open-story" class="title-cta-btn cta-story">
                     <span class="cta-icon">⚔️</span>
@@ -306,22 +309,10 @@
                     <span class="cta-icon">🛡️</span>
                     <span class="cta-text">
                       <span class="cta-title-row">
-                        <strong>SURVIVAL SOLO</strong>
+                        <strong>SURVIVAL SOLO (100 WAVE)</strong>
                         <span id="menu-best-wave" class="cta-tag tag-survival">SOLO WARKOP</span>
                       </span>
-                      <small>Pertahankan Warkop Suroboyo dari Serbuan Zombie!</small>
-                    </span>
-                    <span class="cta-arrow">➔</span>
-                  </button>
-
-                  <button id="btn-play-brawl" class="title-cta-btn cta-brawl">
-                    <span class="cta-icon">🥊</span>
-                    <span class="cta-text">
-                      <span class="cta-title-row">
-                        <strong>TAWURAN SMASH BRAWL</strong>
-                        <span class="cta-tag tag-brawl">SOLO &amp; BOTS</span>
-                      </span>
-                      <small>Brawl Bebas Ring-Out 6 Arek • Pilihan Hero &amp; Bot AI!</small>
+                      <small>Pertahankan Pos Warkop 100 Wave • Upgrade Senjata &amp; Tower!</small>
                     </span>
                     <span class="cta-arrow">➔</span>
                   </button>
@@ -525,7 +516,7 @@
                   </div>
                   <div class="credit-row">
                     <span class="credit-role">VERSI RILIS</span>
-                    <strong>v2.4.0 — Epic Combo Ult &amp; Bebas Campur Stick / Layar Mabar</strong>
+                    <strong>v3.0.0 — Overhaul Mabar Hero Unik, Pasif, Upgrade Senjata &amp; Arena Wave 51+</strong>
                   </div>
                 </div>
               </div>
@@ -544,6 +535,20 @@
               </div>
 
               <div class="subpanel-body">
+                <div class="changelog-entry">
+                  <div class="changelog-head">
+                    <span class="version-badge">v3.0.0</span>
+                    <strong>Overhaul Besar: Hero Unik Mabar, Pasif 6 Pendekar, Upgrade Basic/Pecut/Ulti &amp; Arena 1360px!</strong>
+                  </div>
+                  <ul class="changelog-list">
+                    <li><b>Hero Unik Wajib Beda di Mabar:</b> Dalam 1 room Mabar tidak boleh ada hero kembar — hero yang sudah dipilih teman otomatis ditandai <i>DIPAKAI</i>.</li>
+                    <li><b>6 Ability Pasif Unik Tiap Pendekar:</b> Cak Bima (Kombo ke-3 ngebut &amp; +25% Dmg), Mat Clurit (Eksekusi &lt;40% HP + Dash setrum), Bang Bambang (-20% Damage &amp; beku balik), Gus Dimas (+15% Cas Ulti + Heal tim 5d), Pak RT (+10% Koin + ledakan petasan hit ke-3), dan Mbak Sri (Dash cepat + serangan empowerment).</li>
+                    <li><b>Upgrade Basic Attack, Pecut &amp; Ulti (Lv.0–5):</b> Kini tersedia di Warung Pos Ronda! Perkuat sabetan jarak dekat, pecut/proyektil jarak jauh, serta damage &amp; pengisian Bar Ultimate.</li>
+                    <li><b>Difficulty Dinamis 1–5 Pemain &amp; Ekonomi Seimbang:</b> HP, jumlah zombie, spawn rate, dan bonus receh menyesuaikan Solo hingga Squad 5 orang, dengan harga Warung lebih seimbang.</li>
+                    <li><b>Modifikasi Turret Lv.1–4 + Upgrade Wave 31+ &amp; Wave 51+:</b> Tower Lv.2 menembak kembar, Lv.3 Meriam Karbit AoE, Lv.4 Tesla-Gatling Listrik Berantai! Wave 31+ menghadirkan peringatan 4 jalur Utara-Selatan-Barat-Timur, dan Wave 51+ memperluas medan tempur menjadi <b>1360px</b> lengkap dengan kamera dinamis &amp; Double Boss!</li>
+                    <li><b>Menu UX Lebih Ramah &amp; Hapus Mode Brawl:</b> Mode Smash Brawl dihapus total untuk fokus penuh menyempurnakan petualangan Story &amp; Survival Co-op 100 Wave dengan navigasi langkah-demi-langkah yang jelas.</li>
+                  </ul>
+                </div>
                 <div class="changelog-entry">
                   <div class="changelog-head">
                     <span class="version-badge">v2.4.0</span>
@@ -904,6 +909,10 @@
                     </div>
                   </div>
 
+                  <div class="hero-passive-box" id="dex-passive-box">
+                    🌟 <strong id="dex-passive-name">Pasif Pendekar:</strong> <span id="dex-passive-desc"></span>
+                  </div>
+
                   <div class="hero-dex-matchup-grid">
                     <div class="hero-dex-matchup-box matchup-strong">
                       <span class="kit-label">💪 UNGGUL LAWAN ZOMBIE (1.55x DMG)</span>
@@ -925,7 +934,7 @@
 
             <div class="title-bottom-credit scenic-footer-credit" id="menu-footer-credit">
               <span>© 2026 Nabil Al-Ma'ruf • Arek Sarungan Slayer</span>
-              <span>v2.4.0</span>
+              <span>v3.0.0</span>
             </div>
           </div>
 
@@ -934,7 +943,7 @@
             <button id="btn-open-heroes" class="dock-icon-btn dock-purple" title="Ensiklopedia 6 Hero &amp; Jurus Ulti">
               <span class="dock-emoji">🥋</span>
             </button>
-            <button id="btn-open-changelog" class="dock-icon-btn dock-red" title="Info Update v2.4.0">
+            <button id="btn-open-changelog" class="dock-icon-btn dock-red" title="Info Update v3.0.0">
               <span class="dock-emoji">📰</span>
             </button>
             <button id="btn-quick-survival" class="dock-icon-btn dock-gold" title="Survival Solo & Rekor Wave">
@@ -962,16 +971,10 @@
               Main bareng sak jaringan Wi-Fi / Hotspot HP • Latensi 1ms Josss • Bebas kuota!
             </p>
 
-            <!-- Mode Permainan: Survival Co-op vs Tawuran Smash Brawl -->
+            <!-- Mode Permainan: Survival Co-op 1-5 Pemain -->
             <div class="mabar-gametype-wrap">
-              <span class="mabar-selector-label">JENIS PERMAINAN MABAR:</span>
-              <div class="setting-seg gametype-seg" id="lobby-gametype-group">
-                <button id="gametype-survival-btn" class="seg-btn active" data-mode="survival">
-                  🧟 1. SURVIVAL CO-OP (1–5 AREK)
-                </button>
-                <button id="gametype-brawl-btn" class="seg-btn" data-mode="brawl">
-                  🥊 2. TAWURAN SMASH BRAWL (2–6 AREK)
-                </button>
+              <div class="mabar-mode-banner">
+                🧟 SURVIVAL CO-OP (1–5 AREK) • TARGET 100 WAVE • HERO TIDAK BOLEH KEMBAR • KESULITAN DINAMIS!
               </div>
             </div>
 
@@ -1049,10 +1052,10 @@
               />
             </div>
 
-            <!-- Hero Selection Grid (Brawl Mode & Fighter Archetype) -->
+            <!-- Hero Selection Grid (Unique Hero Per Room) -->
             <div class="hero-selector-section" id="lobby-hero-section">
               <div class="hero-selector-header">
-                <span class="profile-label">PILIH HERO / PENDEKAR:</span>
+                <span class="profile-label"><span class="menu-step-badge">UNIK 1/ROOM</span>PILIH HERO / PENDEKAR:</span>
                 <span class="hero-archetype-tag" id="selected-hero-archetype">Balanced</span>
               </div>
               <div class="hero-picker-grid" id="lobby-hero-picker">
@@ -1086,6 +1089,9 @@
                   <span class="hero-card-name">Mbak Sri</span>
                   <span class="hero-card-badge">Acrobat</span>
                 </button>
+              </div>
+              <div class="hero-passive-box" id="lobby-hero-passive">
+                🌟 <strong>Pasif — Semangat Pendekar:</strong> Hit kombo ke-3 memberi +25% Damage &amp; +15% Move Speed selama 2 detik.
               </div>
               <div class="hero-spec-preview" id="hero-spec-preview">
                 <div class="hero-spec-col">
@@ -1125,11 +1131,6 @@
                       <button id="btn-copy-link" class="ghost-btn mini-btn">📋 SALIN LINK</button>
                       <span class="qr-code-note">Konco iso scan QR utawa ketik kode nang sebelah tengen!</span>
                     </div>
-                  </div>
-                  <div class="host-bot-control-row hidden" id="host-bot-controls">
-                    <span class="bot-control-label">🤖 BOT SMASH BRAWL:</span>
-                    <button id="btn-add-bot" class="ghost-btn mini-btn" title="Tambah Bot Arek Smash">➕ TAMBAH BOT</button>
-                    <button id="btn-rem-bot" class="ghost-btn mini-btn" title="Hapus Bot">➖ HAPUS BOT</button>
                   </div>
                   <button id="btn-start-mabar" class="primary-btn hidden">MULAI MABAR SURVIVAL ➔</button>
                 </div>
@@ -1206,56 +1207,80 @@
             </p>
             <div id="shop-feedback" class="shop-feedback"></div>
 
+            <div class="shop-section-divider">
+              <span>⚔️ UPGRADE KEKUATAN PENDEKAR (BASIC, PECUT &amp; ULTI) ⚔️</span>
+            </div>
+            <div class="shop-grid">
+              <button class="shop-item-btn" data-item="upgrade_basic" id="shop-basic-btn">
+                <strong>⚔️ Upgrade Basic Attack</strong>
+                <small id="shop-basic-desc">Lv.0/5 • +14% Dmg &amp; +4px Jangkauan</small>
+                <span class="price-pill" id="shop-basic-cost">90 Receh</span>
+              </button>
+              <button class="shop-item-btn" data-item="upgrade_pecut" id="shop-pecut-btn">
+                <strong>🪢 Upgrade Serangan Pecut</strong>
+                <small id="shop-pecut-desc">Lv.0/5 • +18% Dmg &amp; Reload -5%</small>
+                <span class="price-pill" id="shop-pecut-cost">100 Receh</span>
+              </button>
+              <button class="shop-item-btn" data-item="upgrade_ulti" id="shop-ulti-btn">
+                <strong>⚡ Upgrade Kekuatan Ulti</strong>
+                <small id="shop-ulti-desc">Lv.0/5 • +20% Dmg Ulti &amp; +8% Cas Ulti</small>
+                <span class="price-pill" id="shop-ulti-cost">140 Receh</span>
+              </button>
+            </div>
+
+            <div class="shop-section-divider">
+              <span>🛡️ PERTAHANAN POS RONDA &amp; PERBEKALAN 🛡️</span>
+            </div>
             <div class="shop-grid">
               <button class="shop-item-btn" data-item="barricade_left" id="shop-bar-left">
                 <strong>Barricade Kiri</strong>
                 <small id="shop-bar-left-desc">Perbaiki / Upgrade</small>
-                <span class="price-pill" id="shop-bar-left-cost">95 Receh</span>
+                <span class="price-pill" id="shop-bar-left-cost">80 Receh</span>
               </button>
               <button class="shop-item-btn" data-item="barricade_top" id="shop-bar-top">
                 <strong>Barricade Atas</strong>
                 <small id="shop-bar-top-desc">Perbaiki / Upgrade</small>
-                <span class="price-pill" id="shop-bar-top-cost">95 Receh</span>
+                <span class="price-pill" id="shop-bar-top-cost">80 Receh</span>
               </button>
               <button class="shop-item-btn" data-item="barricade_right" id="shop-bar-right">
                 <strong>Barricade Kanan</strong>
                 <small id="shop-bar-right-desc">Perbaiki / Upgrade</small>
-                <span class="price-pill" id="shop-bar-right-cost">95 Receh</span>
+                <span class="price-pill" id="shop-bar-right-cost">80 Receh</span>
               </button>
               <button class="shop-item-btn" data-item="barricade_bottom" id="shop-bar-bottom">
                 <strong>Barricade Bawah</strong>
                 <small id="shop-bar-bottom-desc">Jalur Selatan (Wave 31+)</small>
-                <span class="price-pill" id="shop-bar-bottom-cost">95 Receh</span>
+                <span class="price-pill" id="shop-bar-bottom-cost">80 Receh</span>
               </button>
               <button class="shop-item-btn tower-shop-btn" data-item="tower_pos" id="shop-tower-pos">
                 <strong>🗼 Senjata Tower Pos</strong>
                 <small id="shop-tower-pos-desc">Upgrade Senjata Menara Otomatis</small>
-                <span class="price-pill" id="shop-tower-pos-cost">180 Receh</span>
+                <span class="price-pill" id="shop-tower-pos-cost">160 Receh</span>
               </button>
               <button class="shop-item-btn" data-item="upgrade_core" id="shop-upgrade-core">
                 <strong>🏠 Perkuat Pos Ronda</strong>
                 <small id="shop-upgrade-core-desc">+200 Max HP & Pulihkan Bangunan</small>
-                <span class="price-pill" id="shop-upgrade-core-cost">180 Receh</span>
+                <span class="price-pill" id="shop-upgrade-core-cost">150 Receh</span>
               </button>
               <button class="shop-item-btn" data-item="shield_core" id="shop-shield-core">
                 <strong>🛡️ Tameng Gaib Warkop</strong>
                 <small id="shop-shield-core-desc">Perisai 1 Wave + Sengat Zombie</small>
-                <span class="price-pill" id="shop-shield-core-cost">150 Receh</span>
+                <span class="price-pill" id="shop-shield-core-cost">120 Receh</span>
               </button>
               <button class="shop-item-btn" data-item="tiket_revive">
                 <strong>Tiket Revive</strong>
                 <small>Hidupkan teman / Auto-bangkit</small>
-                <span class="price-pill">200 Receh</span>
+                <span class="price-pill">175 Receh</span>
               </button>
               <button class="shop-item-btn" data-item="es_teh_jumbo">
                 <strong>Es Teh Jumbo</strong>
                 <small>Full HP Pribadi + 150 HP Pos</small>
-                <span class="price-pill">110 Receh</span>
+                <span class="price-pill">95 Receh</span>
               </button>
               <button class="shop-item-btn" data-item="kopi_pekat">
                 <strong>Kopi Hitam Pekat</strong>
                 <small>Langsung 100% Bar Ultimate</small>
-                <span class="price-pill">160 Receh</span>
+                <span class="price-pill">140 Receh</span>
               </button>
             </div>
 
@@ -1426,28 +1451,6 @@
               <button id="btn-next-stage" class="primary-btn">STAGE BERIKUTNYA ➔</button>
               <button id="btn-retry-stage" class="secondary-btn">MAIN LAGI</button>
               <button id="btn-back-menu" class="ghost-btn">MENU UTAMA</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Brawl Smash Victory / Podium Overlay -->
-        <div id="brawl-victory-overlay" class="overlay-modal hidden">
-          <div class="modal-card brawl-victory-card">
-            <div class="modal-eyebrow">🥊 TAWURAN SMASH BRAWL SELESAI 🥊</div>
-            <h2 id="brawl-winner-title" class="modal-title">JUARA TAWURAN!</h2>
-            <div class="brawl-winner-spotlight">
-              <div class="brawl-winner-avatar" id="brawl-winner-avatar">🧣</div>
-              <div class="brawl-winner-meta">
-                <h3 id="brawl-winner-name" class="brawl-winner-name">Cak Bima</h3>
-                <span id="brawl-winner-alias" class="brawl-winner-alias">Pendekar Sarung Sakti</span>
-                <p id="brawl-winner-tagline" class="brawl-winner-tagline">"Kibasane nggepuk, pecute nyamber!"</p>
-              </div>
-            </div>
-            <div class="brawl-podium-roster" id="brawl-podium-roster"></div>
-            <div class="result-actions">
-              <button id="btn-brawl-rematch" class="primary-btn">🥊 REMATCH TAWURAN LAGI</button>
-              <button id="btn-brawl-lobby" class="secondary-btn">GANTI HERO / LOBI</button>
-              <button id="btn-brawl-quit" class="ghost-btn">MENU UTAMA</button>
             </div>
           </div>
         </div>

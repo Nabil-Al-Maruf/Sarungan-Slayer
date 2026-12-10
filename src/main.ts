@@ -5,8 +5,7 @@ import { HERO_DEFS, getHeroDef } from './core/heroes';
 import { InputManager } from './core/input';
 import { getHeroZombieMatchups } from './core/zombieMatchups';
 import { ENEMY_SPECS } from './entities/enemyFactory';
-import type { BrawlStageTheme, BuffId, EnemyKind, EnemyState, GameState, HeroId, PlayerInput, PlayerState, ProjectileState, SlashElement, UltType } from './core/types';
-import { createBrawlState, stepBrawl, type BrawlRosterMember } from './modes/brawl';
+import type { BuffId, EnemyKind, EnemyState, GameState, HeroId, PlayerInput, PlayerState, ProjectileState, SlashElement, UltType } from './core/types';
 import { createSandboxState, stepSandbox } from './modes/sandbox';
 import {
   createStoryState,
@@ -27,6 +26,9 @@ import {
   skipIntermission,
   stepSurvival,
   getCoreUpgradeCost,
+  BASIC_UPGRADE_COST,
+  PECUT_UPGRADE_COST,
+  ULTI_UPGRADE_COST,
   TOWER_TIER_NAME,
   TOWER_UPGRADE_COST,
   type ShopItemId,
@@ -36,7 +38,6 @@ import {
   packGameSnapshot,
   type CompactGameSnapshot,
   type LobbyPlayerInfo,
-  type MabarGameMode,
   type StickPersonalSnapshot,
 } from './net/protocol';
 import { createPlayer } from './entities/player';
@@ -72,7 +73,6 @@ let selectedPalette = Number(localStorage.getItem(SKIN_STORAGE_KEY) || '0') % PL
 let playerName = (localStorage.getItem(NAME_STORAGE_KEY) || 'Cak Bima').slice(0, 14);
 let selectedHeroId: HeroId = (localStorage.getItem(HERO_STORAGE_KEY) as HeroId) || 'bima';
 if (!HERO_DEFS[selectedHeroId]) selectedHeroId = 'bima';
-let selectedGameMode: 'survival' | 'brawl' = 'survival';
 
 let state: GameState = createStoryState(1, selectedPalette, playerName, selectedHeroId);
 let menuOpen = true;
@@ -263,29 +263,11 @@ const btnTouch = document.getElementById('btn-touch-toggle') as HTMLButtonElemen
 const btnSfx = document.getElementById('btn-sfx') as HTMLButtonElement | null;
 const btnBgm = document.getElementById('btn-bgm') as HTMLButtonElement | null;
 
-// Tawuran Smash Brawl & Hero Picker DOM references
-const btnPlayBrawl = document.getElementById('btn-play-brawl') as HTMLButtonElement | null;
-const gametypeSurvivalBtn = document.getElementById('gametype-survival-btn') as HTMLButtonElement | null;
-const gametypeBrawlBtn = document.getElementById('gametype-brawl-btn') as HTMLButtonElement | null;
+// Hero Picker DOM references
 const selectedHeroArchetypeEl = document.getElementById('selected-hero-archetype') as HTMLElement | null;
 const heroSpecWeaponEl = document.getElementById('hero-spec-weapon') as HTMLElement | null;
 const heroSpecProjEl = document.getElementById('hero-spec-proj') as HTMLElement | null;
 const heroSpecUltEl = document.getElementById('hero-spec-ult') as HTMLElement | null;
-const hostBotControls = document.getElementById('host-bot-controls') as HTMLElement | null;
-const btnAddBot = document.getElementById('btn-add-bot') as HTMLButtonElement | null;
-const btnRemBot = document.getElementById('btn-rem-bot') as HTMLButtonElement | null;
-
-// Brawl Victory Modal DOM references
-const brawlVictoryOverlay = document.getElementById('brawl-victory-overlay') as HTMLDivElement | null;
-const brawlWinnerTitle = document.getElementById('brawl-winner-title') as HTMLElement | null;
-const brawlWinnerAvatar = document.getElementById('brawl-winner-avatar') as HTMLElement | null;
-const brawlWinnerName = document.getElementById('brawl-winner-name') as HTMLElement | null;
-const brawlWinnerAlias = document.getElementById('brawl-winner-alias') as HTMLElement | null;
-const brawlWinnerTagline = document.getElementById('brawl-winner-tagline') as HTMLElement | null;
-const brawlPodiumRoster = document.getElementById('brawl-podium-roster') as HTMLElement | null;
-const btnBrawlRematch = document.getElementById('btn-brawl-rematch') as HTMLButtonElement | null;
-const btnBrawlLobby = document.getElementById('btn-brawl-lobby') as HTMLButtonElement | null;
-const btnBrawlQuit = document.getElementById('btn-brawl-quit') as HTMLButtonElement | null;
 
 let selectedHostRole: 'coop' | 'monitor' = 'coop';
 let selectedJoinRole: 'coop' | 'stick' = 'coop';
@@ -404,26 +386,19 @@ function updateStickHud(): void {
     const hpPct = Math.max(0, Math.min(100, (p.hp / Math.max(1, p.maxHp)) * 100));
     if (stickHpFill) stickHpFill.style.width = `${hpPct}%`;
     if (stickHpText) {
-      stickHpText.textContent =
-        state.mode === 'brawl'
-          ? `${Math.ceil(p.hp)}% • ❤️x${p.brawlStocks ?? 3}`
-          : `${Math.ceil(p.hp)}/${p.maxHp}`;
+      stickHpText.textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
     }
     if (stickUltText) stickUltText.textContent = `ULT ${Math.floor(p.ult)}%`;
     if (stickCoinsText) {
-      stickCoinsText.textContent = state.mode === 'brawl' ? getHeroDef(p.heroId).avatar : `🪙 ${p.coins}`;
+      stickCoinsText.textContent = `🪙 ${p.coins}`;
     }
     if (vbtnStickShop) vbtnStickShop.classList.toggle('shop-ready', state.mode === 'survival' && canOpenWarung(state, p));
   }
-  if (stickWavePill) {
-    if (state.mode === 'brawl') {
-      stickWavePill.textContent = `⚔️ ${p?.brawlKos ?? 0} KO`;
-    } else if (surv) {
-      stickWavePill.textContent =
-        surv.phase === 'intermission'
-          ? `W${surv.wave} ⏱${Math.ceil(surv.intermissionTimer)}s`
-          : `W${surv.wave}`;
-    }
+  if (stickWavePill && surv) {
+    stickWavePill.textContent =
+      surv.phase === 'intermission'
+        ? `W${surv.wave} ⏱${Math.ceil(surv.intermissionTimer)}s`
+        : `W${surv.wave}`;
   }
   if (stickPingPill) {
     stickPingPill.textContent = localPeer.pingMs > 0 ? `⚡ ${localPeer.pingMs}ms` : '⚡ LAN';
@@ -446,18 +421,12 @@ const localPeer = new LocalPeerManager({
       lobbyStatusEl.style.color = isError ? '#f87171' : '#94a3b8';
     }
   },
-  onLobbyUpdate(roomCode, players, localId, isHost, mode) {
-    if (mode) {
-      selectedGameMode = mode;
-      gametypeSurvivalBtn?.classList.toggle('active', mode === 'survival');
-      gametypeBrawlBtn?.classList.toggle('active', mode === 'brawl');
-    }
-    renderLobbyRoster(roomCode, players, localId, isHost, mode);
+  onLobbyUpdate(roomCode, players, localId, isHost) {
+    renderLobbyRoster(roomCode, players, localId, isHost);
   },
   onGameStart() {
     audio.unlock();
-    const currentMode = localPeer.gameMode || 'survival';
-    if (state && state.mode === currentMode && state.status === 'playing' && !lobbyOpen && !menuOpen) {
+    if (state && state.mode === 'survival' && state.status === 'playing' && !lobbyOpen && !menuOpen) {
       return;
     }
 
@@ -468,19 +437,10 @@ const localPeer = new LocalPeerManager({
         paletteIndex: p.paletteIndex,
         name: p.name,
         heroId: p.heroId || 'bima',
-        isBot: p.isBot,
       }));
 
-    if (localPeer.gameMode === 'brawl') {
-      const roster: BrawlRosterMember[] = activeRoster;
-      const brawlThemes: BrawlStageTheme[] = ['alun_alun', 'atap_warga', 'jembatan_kali'];
-      const stageTheme = brawlThemes[Math.floor(Math.random() * brawlThemes.length)];
-      state = createBrawlState(roster, 3, stageTheme);
-      audio.setBgmTrack('brawl');
-    } else {
-      state = createSurvivalState(selectedPalette, activeRoster, playerName, selectedHeroId);
-      audio.setBgmTrack('mabar');
-    }
+    state = createSurvivalState(selectedPalette, activeRoster, playerName, selectedHeroId);
+    audio.setBgmTrack('mabar');
     lastStickCanShop = false;
 
     menuOpen = false;
@@ -502,7 +462,6 @@ const localPeer = new LocalPeerManager({
     pauseOverlay.classList.add('hidden');
     storyDialogueOverlay.classList.add('hidden');
     resultOverlay.classList.add('hidden');
-    brawlVictoryOverlay?.classList.add('hidden');
 
     setStickMode(localPeer.localRole === 'stick');
     resetNetTargets();
@@ -529,39 +488,18 @@ const localPeer = new LocalPeerManager({
     state.hitstopTimer = snap.status === 'playing' ? snap.hitstopTimer || 0 : 0;
     state.comboUlt = snap.comboUlt;
 
-    if (snap.gameMode === 'brawl') {
-      state.mode = 'brawl';
-      state.stageTitle = 'TAWURAN SMASH BRAWL';
-      const defaultPlats = [
-        { x: 170, y: 390, w: 620, h: 32, dropThrough: false },
-        { x: 210, y: 275, w: 160, h: 14, dropThrough: true },
-        { x: 590, y: 275, w: 160, h: 14, dropThrough: true },
-        { x: 390, y: 175, w: 180, h: 14, dropThrough: true },
-      ];
-      if (!state.brawl) {
-        state.brawl = {
-          platforms: snap.brawlPlatforms || defaultPlats,
-          stageTheme: snap.brawlStageTheme || 'alun_alun',
-          initialStocks: 3,
-          matchDuration: 180,
-          ringOutBound: { minX: -60, maxX: 1020, minY: -90, maxY: 560 },
-          itemSpawnTimer: 15,
-          remainingTime: snap.brawlRemainingTime || 180,
-          winnerId: snap.brawlWinnerId,
-        };
-      } else {
-        if (snap.brawlRemainingTime !== undefined) state.brawl.remainingTime = snap.brawlRemainingTime;
-        state.brawl.winnerId = snap.brawlWinnerId;
-        if (snap.brawlStageTheme) state.brawl.stageTheme = snap.brawlStageTheme;
-        if (snap.brawlPlatforms && snap.brawlPlatforms.length > 0) {
-          state.brawl.platforms = snap.brawlPlatforms;
-        }
-      }
-    } else if (state.survival) {
+    if (snap.arenaWidth && snap.arenaWidth > 0) {
+      state.arenaWidth = snap.arenaWidth;
+      state.activeMaxX = snap.arenaWidth >= 1300 ? 1340 : 940;
+    }
+
+    if (state.survival) {
       state.survival.wave = snap.wave;
       state.survival.waveEvent = snap.waveEvent || 'normal';
       state.survival.phase = snap.phase;
       state.survival.intermissionTimer = snap.intermissionTimer;
+      if (snap.laneWarnTimer !== undefined) state.survival.laneWarnTimer = snap.laneWarnTimer;
+      if (snap.core.x !== undefined) state.survival.core.x = snap.core.x;
       state.survival.core.hp = snap.core.hp;
       state.survival.core.maxHp = snap.core.maxHp;
       state.survival.core.shieldActive = snap.core.shieldActive;
@@ -571,6 +509,7 @@ const localPeer = new LocalPeerManager({
       for (const sb of snap.barricades) {
         const lb = state.survival.barricades.find((b) => b.id === sb.id);
         if (lb) {
+          if (sb.x !== undefined) lb.x = sb.x;
           lb.hp = sb.hp;
           lb.maxHp = sb.maxHp;
           if (sb.level !== undefined) lb.level = sb.level as 1 | 2 | 3 | 4;
@@ -578,7 +517,7 @@ const localPeer = new LocalPeerManager({
           state.survival.barricades.push({
             id: 'bottom',
             label: 'BARRICADE BAWAH',
-            x: 434,
+            x: sb.x ?? Math.round(state.survival.core.x + 2),
             y: 395,
             w: 92,
             h: 26,
@@ -606,8 +545,9 @@ const localPeer = new LocalPeerManager({
           slashElement: sp.elem || 'none',
           slashElementLevel: sp.elemLv || 1,
           unlockedElements: sp.elem && sp.elem !== 'none' ? { [sp.elem]: sp.elemLv || 1 } : {},
-          brawlStocks: sp.brawlStocks,
-          brawlKos: sp.brawlKos,
+          basicUpgradeLv: sp.basicLv || 0,
+          pecutUpgradeLv: sp.pecutLv || 0,
+          ultUpgradeLv: sp.ultLv || 0,
           x: sp.x,
           y: sp.y,
           z: sp.z,
@@ -695,8 +635,9 @@ const localPeer = new LocalPeerManager({
           lp.unlockedElements = lp.unlockedElements || {};
           lp.unlockedElements[sp.elem] = Math.max(lp.unlockedElements[sp.elem] || 0, sp.elemLv || 1);
         }
-        if (sp.brawlStocks !== undefined) lp.brawlStocks = sp.brawlStocks;
-        if (sp.brawlKos !== undefined) lp.brawlKos = sp.brawlKos;
+        if (sp.basicLv !== undefined) lp.basicUpgradeLv = sp.basicLv;
+        if (sp.pecutLv !== undefined) lp.pecutUpgradeLv = sp.pecutLv;
+        if (sp.ultLv !== undefined) lp.ultUpgradeLv = sp.ultLv;
       }
     }
 
@@ -866,13 +807,11 @@ const localPeer = new LocalPeerManager({
     if (snap.status) {
       state.status = snap.status;
     }
-    if (snap.gameMode === 'survival' && (state.mode !== 'survival' || !state.survival)) {
+    if (state.mode !== 'survival' || !state.survival) {
       const activeRoster = localPeer.lobbyPlayers
         .filter((pl) => pl.role !== 'monitor')
         .map((pl) => ({ id: pl.id, paletteIndex: pl.paletteIndex, name: pl.name, heroId: pl.heroId || 'bima' }));
       state = createSurvivalState(selectedPalette, activeRoster, playerName, selectedHeroId);
-    } else if (snap.gameMode === 'brawl') {
-      state.mode = 'brawl';
     }
     lastStickCanShop = !!snap.canShop;
     const p = getLocalPlayer();
@@ -884,8 +823,9 @@ const localPeer = new LocalPeerManager({
       p.ult = snap.ult;
       p.coins = snap.coins;
       if (snap.reviveTickets !== undefined) p.reviveTickets = snap.reviveTickets;
-      if (snap.stocks !== undefined) p.brawlStocks = snap.stocks;
-      if (snap.kos !== undefined) p.brawlKos = snap.kos;
+      if (snap.basicLv !== undefined) p.basicUpgradeLv = snap.basicLv;
+      if (snap.pecutLv !== undefined) p.pecutUpgradeLv = snap.pecutLv;
+      if (snap.ultLv !== undefined) p.ultUpgradeLv = snap.ultLv;
       if (snap.elem) p.slashElement = snap.elem;
       if (snap.elemLv) p.slashElementLevel = snap.elemLv;
       if (snap.elem && snap.elem !== 'none') {
@@ -893,14 +833,13 @@ const localPeer = new LocalPeerManager({
         p.unlockedElements[snap.elem] = Math.max(p.unlockedElements[snap.elem] || 0, snap.elemLv || 1);
       }
     }
-    if (snap.gameMode === 'brawl') {
-      state.mode = 'brawl';
-    }
     if (state.survival) {
       state.survival.wave = snap.wave;
       state.survival.phase = snap.phase;
       state.survival.intermissionTimer = snap.intermissionTimer;
+      if (snap.coreX !== undefined) state.survival.core.x = snap.coreX;
       if (snap.core) {
+        if (snap.core.x !== undefined) state.survival.core.x = snap.core.x;
         state.survival.core.hp = snap.core.hp;
         state.survival.core.maxHp = snap.core.maxHp;
         state.survival.core.shieldActive = snap.core.shieldActive;
@@ -1031,13 +970,15 @@ function renderLobbyRoster(
   roomCode: string,
   players: LobbyPlayerInfo[],
   localId: string,
-  isHost: boolean,
-  mode?: MabarGameMode
+  isHost: boolean
 ): void {
   const fighters = players.filter((p) => p.role !== 'monitor');
   const me = players.find((p) => p.id === localId);
-  if (me && me.role !== 'monitor' && me.paletteIndex !== selectedPalette) {
-    syncSelectedSkin(me.paletteIndex);
+  if (me && me.role !== 'monitor') {
+    if (me.paletteIndex !== selectedPalette) syncSelectedSkin(me.paletteIndex);
+    if (me.heroId && me.heroId !== selectedHeroId) {
+      selectHero(me.heroId, false);
+    }
   }
 
   const takenByOthers = new Set(
@@ -1050,7 +991,25 @@ function renderLobbyRoster(
     btn.classList.toggle('taken', taken);
   });
 
-  const isBrawl = (mode || localPeer.gameMode) === 'brawl';
+  // Unique Hero Lock in Mabar Lobby: mark heroes picked by other players as DIPAKAI
+  const takenHeroMap = new Map<HeroId, string>();
+  for (const fp of fighters) {
+    if (fp.id !== localId && fp.heroId) {
+      takenHeroMap.set(fp.heroId, fp.name);
+    }
+  }
+  document.querySelectorAll<HTMLButtonElement>('#lobby-hero-picker .hero-card').forEach((btn) => {
+    const hId = btn.dataset.hero as HeroId;
+    if (!hId) return;
+    const ownerName = takenHeroMap.get(hId);
+    const isTaken = !!ownerName;
+    btn.disabled = isTaken;
+    btn.classList.toggle('taken', isTaken);
+    const badgeEl = btn.querySelector('.hero-card-badge');
+    if (badgeEl) {
+      badgeEl.textContent = isTaken ? `DIPAKAI (${ownerName.slice(0, 7)})` : getHeroDef(hId).archetype;
+    }
+  });
 
   if (roomCode && players.length > 0) {
     hostCodeWrap.classList.remove('hidden');
@@ -1073,27 +1032,19 @@ function renderLobbyRoster(
     btnStartMabar.textContent =
       isMonitorHost && fighters.length === 0
         ? 'MENUNGGU STICK HP GABUNG...'
-        : isBrawl
-          ? 'GAS TAWURAN BRAWL! ➔'
-          : 'MULAI MABAR SURVIVAL ➔';
+        : 'MULAI MABAR SURVIVAL ➔';
 
-    if (hostBotControls) {
-      hostBotControls.classList.toggle('hidden', !isHost || !isBrawl);
-    }
     if (labelHostModeEl) {
-      labelHostModeEl.textContent = isBrawl
-        ? '👑 HOST TAWURAN SMASH BRAWL'
-        : isMonitorHost
-          ? '👑 HOST MONITOR (LAYAR UTAMA)'
-          : '👑 HOST CO-OP (LAYAR DEWE)';
+      labelHostModeEl.textContent = isMonitorHost
+        ? '👑 HOST MONITOR (LAYAR UTAMA)'
+        : '👑 HOST CO-OP (LAYAR DEWE)';
     }
   } else {
     hostCodeWrap.classList.add('hidden');
     btnStartMabar.classList.add('hidden');
-    if (hostBotControls) hostBotControls.classList.add('hidden');
   }
 
-  lobbyPlayerCountEl.textContent = `${fighters.length}/${isBrawl ? 6 : 5}`;
+  lobbyPlayerCountEl.textContent = `${fighters.length}/5`;
   if (players.length === 0) {
     lobbyRosterEl.innerHTML = '<div class="roster-empty">Belum ada room aktif.</div>';
     return;
@@ -1108,7 +1059,7 @@ function renderLobbyRoster(
         : PLAYER_PALETTES[p.paletteIndex % PLAYER_PALETTES.length].accent;
       const you = p.id === localId ? ' (KAMU)' : '';
       const hDef = getHeroDef(p.heroId);
-      const tag = p.isBot ? ' 🤖[BOT]' : isMon ? ' [MONITOR]' : isStk ? ' [STICK]' : ' [LAYAR]';
+      const tag = isMon ? ' [MONITOR]' : isStk ? ' [STICK]' : ' [LAYAR]';
       return `<div class="roster-chip"><span class="roster-dot" style="background:${dotColor}"></span>${hDef.avatar} ${p.name}${tag}${you}</div>`;
     })
     .join('');
@@ -1212,7 +1163,7 @@ connModeBtBtn?.addEventListener('click', () => {
 btnBtCreateOffer?.addEventListener('click', async () => {
   audio.unlock();
   triggerAutoFullscreenIfEnabled();
-  localPeer.gameMode = selectedGameMode;
+  localPeer.gameMode = 'survival';
   try {
     if (btHostOfferOut) btHostOfferOut.value = 'Membuat kode Offer Bluetooth...';
     const token = await localPeer.createBluetoothHostOffer(
@@ -1323,7 +1274,7 @@ btnRoleStick?.addEventListener('click', () => {
 btnCreateRoom?.addEventListener('click', () => {
   audio.unlock();
   triggerAutoFullscreenIfEnabled();
-  localPeer.gameMode = selectedGameMode;
+  localPeer.gameMode = 'survival';
   localPeer.createRoom(selectedHostRole, playerName, selectedPalette, selectedHeroId);
 });
 
@@ -1346,7 +1297,21 @@ inputRoomCode?.addEventListener('keydown', (e) => {
   }
 });
 
-function selectHero(heroId: HeroId): void {
+function selectHero(heroId: HeroId, broadcastToPeer = true): void {
+  if (
+    broadcastToPeer &&
+    localPeer.connected &&
+    localPeer.lobbyPlayers.some(
+      (fp) => fp.id !== localPeer.localPlayerId && fp.role !== 'monitor' && fp.heroId === heroId
+    )
+  ) {
+    if (lobbyStatusEl) {
+      lobbyStatusEl.textContent = 'Hero ini sudah dipakai temanmu di room! Pilih hero lain.';
+      lobbyStatusEl.style.color = '#f87171';
+    }
+    return;
+  }
+
   selectedHeroId = heroId;
   localStorage.setItem(HERO_STORAGE_KEY, heroId);
 
@@ -1364,6 +1329,12 @@ function selectHero(heroId: HeroId): void {
     playHeroBadge.textContent = `${hDef.name} • ${hDef.archetype}`;
     playHeroBadge.style.color = hDef.accentColor;
   }
+
+  const passiveHtml = `🌟 <strong>Pasif — ${hDef.passiveName}:</strong> ${hDef.passiveDesc}`;
+  const playPassiveEl = document.getElementById('play-hero-passive');
+  const lobbyPassiveEl = document.getElementById('lobby-hero-passive');
+  if (playPassiveEl) playPassiveEl.innerHTML = passiveHtml;
+  if (lobbyPassiveEl) lobbyPassiveEl.innerHTML = passiveHtml;
 
   if (selectedHeroArchetypeEl) selectedHeroArchetypeEl.textContent = hDef.archetype;
   if (heroSpecWeaponEl) heroSpecWeaponEl.textContent = hDef.weaponName;
@@ -1386,7 +1357,7 @@ function selectHero(heroId: HeroId): void {
     p.cdMult = hDef.cdMult;
   }
 
-  if (localPeer.connected) {
+  if (broadcastToPeer && localPeer.connected) {
     localPeer.sendPickHero(heroId);
   }
   updateSandboxElemButtons();
@@ -1398,40 +1369,6 @@ document.querySelectorAll<HTMLButtonElement>('#play-hero-picker .hero-card, #lob
     const hero = btn.dataset.hero as HeroId;
     if (hero) selectHero(hero);
   });
-});
-
-function setMabarGameType(mode: 'survival' | 'brawl'): void {
-  selectedGameMode = mode;
-  gametypeSurvivalBtn?.classList.toggle('active', mode === 'survival');
-  gametypeBrawlBtn?.classList.toggle('active', mode === 'brawl');
-
-  const heroSection = document.getElementById('lobby-hero-section');
-  if (heroSection) heroSection.classList.remove('hidden');
-
-  if (localPeer.connected) {
-    localPeer.sendSetGameMode(mode);
-  } else {
-    localPeer.gameMode = mode;
-    renderLobbyRoster(localPeer.roomCode, localPeer.lobbyPlayers, localPeer.localPlayerId, localPeer.isHost, mode);
-  }
-}
-
-gametypeSurvivalBtn?.addEventListener('click', () => {
-  audio.unlock();
-  setMabarGameType('survival');
-});
-gametypeBrawlBtn?.addEventListener('click', () => {
-  audio.unlock();
-  setMabarGameType('brawl');
-});
-
-btnAddBot?.addEventListener('click', () => {
-  audio.unlock();
-  localPeer.addBot();
-});
-btnRemBot?.addEventListener('click', () => {
-  audio.unlock();
-  localPeer.removeBot();
 });
 
 btnStartMabar?.addEventListener('click', () => {
@@ -1551,6 +1488,46 @@ function refreshShopUI(): void {
   }
   if (coreHpCost) coreHpCost.textContent = `${upCost} Receh`;
 
+  // Power Upgrades (Basic Attack, Pecut, Ulti Lv.0 -> Lv.5)
+  const powerConfigs = [
+    {
+      id: 'basic',
+      lv: player.basicUpgradeLv || 0,
+      costs: BASIC_UPGRADE_COST,
+      maxText: '⚔️ Basic Attack Lv.5/5 MAKSIMAL (+70% Dmg & +20px Reach)',
+      stepText: (lv: number) => `Lv.${lv}/5 ➔ Lv.${lv + 1} • +14% Dmg & +4px Jangkauan`,
+    },
+    {
+      id: 'pecut',
+      lv: player.pecutUpgradeLv || 0,
+      costs: PECUT_UPGRADE_COST,
+      maxText: '🪢 Serangan Pecut Lv.5/5 MAKSIMAL (+90% Dmg & Reload -25%)',
+      stepText: (lv: number) => `Lv.${lv}/5 ➔ Lv.${lv + 1} • +18% Dmg & Reload -5%`,
+    },
+    {
+      id: 'ulti',
+      lv: player.ultUpgradeLv || 0,
+      costs: ULTI_UPGRADE_COST,
+      maxText: '⚡ Kekuatan Ulti Lv.5/5 MAKSIMAL (+100% Dmg & +40% Cas Ulti)',
+      stepText: (lv: number) => `Lv.${lv}/5 ➔ Lv.${lv + 1} • +20% Dmg Ulti & +8% Cas`,
+    },
+  ];
+  for (const pcfg of powerConfigs) {
+    const pBtn = document.getElementById(`shop-${pcfg.id}-btn`) as HTMLButtonElement | null;
+    const pDesc = document.getElementById(`shop-${pcfg.id}-desc`);
+    const pCost = document.getElementById(`shop-${pcfg.id}-cost`);
+    if (pcfg.lv >= 5) {
+      if (pBtn) pBtn.disabled = true;
+      if (pDesc) pDesc.textContent = pcfg.maxText;
+      if (pCost) pCost.textContent = 'MAX ✓';
+    } else {
+      const nextCost = pcfg.costs[pcfg.lv] ?? 100;
+      if (pBtn) pBtn.disabled = false;
+      if (pDesc) pDesc.textContent = pcfg.stepText(pcfg.lv);
+      if (pCost) pCost.textContent = `${nextCost} Receh`;
+    }
+  }
+
   const shieldBtn = document.getElementById('shop-shield-core') as HTMLButtonElement | null;
   const shieldDesc = document.getElementById('shop-shield-core-desc');
   const shieldCost = document.getElementById('shop-shield-core-cost');
@@ -1561,7 +1538,7 @@ function refreshShopUI(): void {
       ? `Tameng Aktif (${Math.ceil(surv.core.shieldHp)}/${surv.core.shieldMaxHp}) • Sengat Zombie`
       : 'Perisai pelindung Pos Ronda (1 Wave) + Sengat Zombie';
   }
-  if (shieldCost) shieldCost.textContent = shieldActive ? 'AKTIF ✓' : '150 Receh';
+  if (shieldCost) shieldCost.textContent = shieldActive ? 'AKTIF ✓' : '120 Receh';
 
   const esTehBtn = document.querySelector<HTMLButtonElement>('.shop-item-btn[data-item="es_teh_jumbo"]');
   if (esTehBtn) {
@@ -1574,7 +1551,7 @@ function refreshShopUI(): void {
       if (esTehPill) esTehPill.textContent = 'PENUH ✓';
     } else {
       esTehBtn.disabled = false;
-      if (esTehPill) esTehPill.textContent = '110 Receh';
+      if (esTehPill) esTehPill.textContent = '95 Receh';
     }
   }
 
@@ -1586,7 +1563,7 @@ function refreshShopUI(): void {
       if (kopiPill) kopiPill.textContent = 'PENUH ✓';
     } else {
       kopiBtn.disabled = false;
-      if (kopiPill) kopiPill.textContent = '160 Receh';
+      if (kopiPill) kopiPill.textContent = '140 Receh';
     }
   }
 
@@ -1994,6 +1971,8 @@ function renderHeroEncyclopedia(heroId: HeroId): void {
   setText('dex-ult-name', h.ultName);
   setText('dex-ult-desc', h.ultDesc);
   setText('dex-ult-impact', h.ultImpactDesc);
+  setText('dex-passive-name', `Pasif — ${h.passiveName}:`);
+  setText('dex-passive-desc', h.passiveDesc);
 
   const zMatch = getHeroZombieMatchups(heroId);
   const strongEl = document.getElementById('dex-strong-zombies');
@@ -2261,12 +2240,6 @@ btnPauseRestart.addEventListener('click', () => {
     } else {
       startSoloSurvival();
     }
-  } else if (state.mode === 'brawl') {
-    if (localPeer.connected && localPeer.isHost) {
-      localPeer.sendStartGame();
-    } else {
-      startSoloBrawl();
-    }
   } else {
     startSandbox();
   }
@@ -2381,7 +2354,7 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (e.key === 'Escape' && (resultShown || (brawlVictoryOverlay && !brawlVictoryOverlay.classList.contains('hidden')))) {
+  if (e.key === 'Escape' && resultShown) {
     e.preventDefault();
     openMenu();
     return;
@@ -2471,10 +2444,7 @@ function cycleSlashElement(player: PlayerState): void {
     player.slashElementLevel = player.slashElement === 'none' ? 1 : Math.min(3, Math.max(1, player.slashElementLevel || 1));
   } else {
     haptic.tap();
-    const msg =
-      state.mode === 'brawl'
-        ? 'Elemen Hero di Brawl sudah paten sesuai Pendekar!'
-        : 'Upgrade & Ganti Elemen bebas hanya di Pelatihan Dojo!';
+    const msg = 'Upgrade & Ganti Elemen bebas hanya di Pelatihan Dojo!';
     if (localPeer.localRole === 'stick') {
       showStickToast(msg, true);
     } else {
@@ -2636,7 +2606,6 @@ function closeAllModals(): void {
   pauseOverlay.classList.add('hidden');
   storyDialogueOverlay.classList.add('hidden');
   resultOverlay.classList.add('hidden');
-  brawlVictoryOverlay?.classList.add('hidden');
   qrModalOverlay?.classList.add('hidden');
   sandboxSkillsBar?.classList.add('hidden');
 }
@@ -2676,9 +2645,8 @@ function openLobby(): void {
   closeAllModals();
   lobbyOverlay.classList.remove('hidden');
   selectHero(selectedHeroId);
-  setMabarGameType(localPeer.connected ? localPeer.gameMode : selectedGameMode);
   setLocalPlayStyle(selectedHostRole);
-  renderLobbyRoster(localPeer.roomCode, localPeer.lobbyPlayers, localPeer.localPlayerId, localPeer.isHost, localPeer.gameMode);
+  renderLobbyRoster(localPeer.roomCode, localPeer.lobbyPlayers, localPeer.localPlayerId, localPeer.isHost);
 }
 
 btnCloseLobby?.addEventListener('click', () => {
@@ -2720,64 +2688,6 @@ function startSoloSurvival(): void {
   setStickMode(false);
   localPeer.disconnect();
   state = createSurvivalState(selectedPalette, undefined, playerName, selectedHeroId);
-  menuOpen = false;
-  lobbyOpen = false;
-  shopOpen = false;
-  buffModalOpen = false;
-  ultModalOpen = false;
-  pauseOpen = false;
-  storyDialogueOpen = false;
-  lastBuffSig = '';
-  resultShown = false;
-  closeAllModals();
-  void requestScreenWakeLock();
-}
-
-function startSoloBrawl(): void {
-  audio.unlock();
-  audio.setBgmTrack('brawl');
-  triggerAutoFullscreenIfEnabled();
-  setStickMode(false);
-  localPeer.disconnect();
-
-  const heroKeys: HeroId[] = ['mat_clurit', 'bambang', 'gus_dimas', 'pak_rt', 'mbak_sri'];
-  const otherHeroes = heroKeys.filter((h) => h !== selectedHeroId).slice(0, 3);
-  if (otherHeroes.length < 3) otherHeroes.push('bima');
-
-  const roster: BrawlRosterMember[] = [
-    {
-      id: 'p1',
-      name: playerName || 'Cak Bima',
-      paletteIndex: selectedPalette,
-      heroId: selectedHeroId,
-      isBot: false,
-    },
-    {
-      id: 'p2',
-      name: `BOT ${getHeroDef(otherHeroes[0]).name.replace('Cak ', '').replace('Bang ', '')}`,
-      paletteIndex: (selectedPalette + 1) % 6,
-      heroId: otherHeroes[0],
-      isBot: true,
-    },
-    {
-      id: 'p3',
-      name: `BOT ${getHeroDef(otherHeroes[1]).name.replace('Cak ', '').replace('Bang ', '')}`,
-      paletteIndex: (selectedPalette + 2) % 6,
-      heroId: otherHeroes[1],
-      isBot: true,
-    },
-    {
-      id: 'p4',
-      name: `BOT ${getHeroDef(otherHeroes[2]).name.replace('Cak ', '').replace('Bang ', '')}`,
-      paletteIndex: (selectedPalette + 3) % 6,
-      heroId: otherHeroes[2],
-      isBot: true,
-    },
-  ];
-
-  const brawlThemes: BrawlStageTheme[] = ['alun_alun', 'atap_warga', 'jembatan_kali'];
-  const stageTheme = brawlThemes[Math.floor(Math.random() * brawlThemes.length)];
-  state = createBrawlState(roster, 3, stageTheme);
   menuOpen = false;
   lobbyOpen = false;
   shopOpen = false;
@@ -2849,7 +2759,6 @@ document.getElementById('btn-quick-survival')?.addEventListener('click', () => {
 });
 
 document.getElementById('btn-play-survival')!.addEventListener('click', () => startSoloSurvival());
-btnPlayBrawl?.addEventListener('click', () => startSoloBrawl());
 document.getElementById('btn-play-sandbox')!.addEventListener('click', () => startSandbox());
 
 document.getElementById('btn-unlock-all')!.addEventListener('click', () => {
@@ -2934,40 +2843,12 @@ btnRetryStage.addEventListener('click', () => {
     } else {
       startSoloSurvival();
     }
-  } else if (state.mode === 'brawl') {
-    if (localPeer.connected && localPeer.isHost) {
-      localPeer.sendStartGame();
-    } else {
-      startSoloBrawl();
-    }
   } else {
     startSandbox();
   }
 });
 
 btnBackMenu.addEventListener('click', () => openMenu());
-
-btnBrawlRematch?.addEventListener('click', () => {
-  resultShown = false;
-  brawlVictoryOverlay?.classList.add('hidden');
-  if (localPeer.connected && localPeer.isHost) {
-    localPeer.sendStartGame();
-  } else {
-    startSoloBrawl();
-  }
-});
-
-btnBrawlLobby?.addEventListener('click', () => {
-  resultShown = false;
-  brawlVictoryOverlay?.classList.add('hidden');
-  openLobby();
-});
-
-btnBrawlQuit?.addEventListener('click', () => {
-  resultShown = false;
-  brawlVictoryOverlay?.classList.add('hidden');
-  openMenu();
-});
 
 const touchHandle = bindTouchControls(
   input,
@@ -3205,11 +3086,6 @@ function showResultIfNeeded(): void {
 
   btnRetryStage.textContent = localPeer.connected && localPeer.isHost ? 'MAIN LAGI (HOST)' : 'MAIN LAGI';
 
-  if (state.mode === 'brawl') {
-    showBrawlVictoryModal();
-    return;
-  }
-
   if (state.mode === 'survival' && state.survival) {
     saveBestWave(state.survival.wave);
   }
@@ -3253,59 +3129,6 @@ function showResultIfNeeded(): void {
   }
 
   resultOverlay.classList.remove('hidden');
-}
-
-function showBrawlVictoryModal(): void {
-  const br = state.brawl;
-  if (!br) return;
-  haptic.victory();
-  resultShown = true;
-  pauseOpen = false;
-  pauseOverlay.classList.add('hidden');
-  resultOverlay.classList.add('hidden');
-  qrModalOverlay?.classList.add('hidden');
-
-  const sorted = [...state.players].sort((a, b) => {
-    const sA = a.brawlStocks ?? 0;
-    const sB = b.brawlStocks ?? 0;
-    if (sB !== sA) return sB - sA;
-    return (b.brawlKos ?? 0) - (a.brawlKos ?? 0);
-  });
-
-  const winner = sorted[0];
-  const hero = getHeroDef(winner?.heroId);
-
-  if (brawlWinnerTitle) brawlWinnerTitle.textContent = `${winner?.name || 'AREK'} JUARA TAWURAN!`;
-  if (brawlWinnerAvatar) brawlWinnerAvatar.textContent = hero.avatar;
-  if (brawlWinnerName) brawlWinnerName.textContent = winner?.name || hero.name;
-  if (brawlWinnerAlias) brawlWinnerAlias.textContent = hero.alias;
-  if (brawlWinnerTagline) brawlWinnerTagline.textContent = `"${hero.tagline}"`;
-
-  if (brawlPodiumRoster) {
-    const medals = ['🥇 1ST', '🥈 2ND', '🥉 3RD', '4TH', '5TH', '6TH'];
-    brawlPodiumRoster.innerHTML = sorted
-      .map((p, idx) => {
-        const h = getHeroDef(p.heroId);
-        const pal = PLAYER_PALETTES[p.paletteIndex % PLAYER_PALETTES.length];
-        const stocks = p.brawlStocks ?? 0;
-        const kos = p.brawlKos ?? 0;
-        const rankClass = idx === 0 ? 'rank-1' : idx === 1 ? 'rank-2' : idx === 2 ? 'rank-3' : '';
-        return `<div class="brawl-podium-item ${rankClass}">
-          <div class="brawl-podium-player">
-            <span class="brawl-rank-badge">${medals[idx] || `${idx + 1}TH`}</span>
-            <span class="roster-dot" style="background:${pal.accent}"></span>
-            <span>${h.avatar} <b>${p.name}</b></span>
-          </div>
-          <div class="brawl-podium-stats">
-            <span>❤️ x ${stocks}</span>
-            <span>⚔️ ${kos} KO</span>
-          </div>
-        </div>`;
-      })
-      .join('');
-  }
-
-  brawlVictoryOverlay?.classList.remove('hidden');
 }
 
 // Adaptive 16:9 Canvas Fit
@@ -3452,10 +3275,8 @@ function frame(now: number): void {
               const nx = (ix / len) * clamped;
               const ny = (iy / len) * clamped;
               const predSpeed = 240 * (lp.speedMult || 1);
-              lp.x = Math.max(24, Math.min(VIRTUAL_WIDTH - 24, lp.x + nx * predSpeed * FIXED_DT));
-              if (state.mode !== 'brawl') {
-                lp.y = Math.max(96, Math.min(VIRTUAL_HEIGHT - 28, lp.y + ny * predSpeed * FIXED_DT));
-              }
+              lp.x = Math.max(24, Math.min((state.arenaWidth || VIRTUAL_WIDTH) - 24, lp.x + nx * predSpeed * FIXED_DT));
+              lp.y = Math.max(96, Math.min(VIRTUAL_HEIGHT - 28, lp.y + ny * predSpeed * FIXED_DT));
               lp.dirX = nx >= 0 ? 1 : -1;
               lp.dirY = ny;
               lp.animTime += FIXED_DT * 13;
@@ -3517,25 +3338,21 @@ function frame(now: number): void {
           if (rem) allInputs[p.id] = rem;
         }
 
-        if (state.mode === 'brawl') {
-          stepBrawl(state, allInputs, FIXED_DT);
-        } else {
-          stepSurvival(state, allInputs, FIXED_DT);
+        stepSurvival(state, allInputs, FIXED_DT);
 
-          // Check Milestone Buffs & Jurus for players
-          for (const p of state.players) {
-            if (p.id === localPeer.localPlayerId) {
-              checkPendingBuffModal();
-              checkPendingUltModal();
-            } else {
-              if (p.pendingBuffChoices.length > 0) {
-                localPeer.promptClientSkill(p.id, 'buff', p.pendingBuffChoices);
-                p.pendingBuffChoices = [];
-              }
-              if (p.pendingUltChoice) {
-                localPeer.promptClientSkill(p.id, 'ult', ['gasing', 'petir', 'mercon', 'naga']);
-                p.pendingUltChoice = false;
-              }
+        // Check Milestone Buffs & Jurus for players
+        for (const p of state.players) {
+          if (p.id === localPeer.localPlayerId) {
+            checkPendingBuffModal();
+            checkPendingUltModal();
+          } else {
+            if (p.pendingBuffChoices.length > 0) {
+              localPeer.promptClientSkill(p.id, 'buff', p.pendingBuffChoices);
+              p.pendingBuffChoices = [];
+            }
+            if (p.pendingUltChoice) {
+              localPeer.promptClientSkill(p.id, 'ult', ['gasing', 'petir', 'mercon', 'naga']);
+              p.pendingUltChoice = false;
             }
           }
         }
@@ -3578,10 +3395,6 @@ function frame(now: number): void {
           stepSurvival(state, sampled, FIXED_DT);
           checkPendingBuffModal();
           checkPendingUltModal();
-        } else if (state.mode === 'brawl') {
-          const brawlInputs: Record<string, PlayerInput> = {};
-          if (state.players[0]) brawlInputs[state.players[0].id] = sampled;
-          stepBrawl(state, brawlInputs, FIXED_DT);
         } else {
           stepSandbox(state, sampled, FIXED_DT);
         }
@@ -3597,6 +3410,23 @@ function frame(now: number): void {
           state.hitstopTimer = 0;
         }
         showResultIfNeeded();
+      }
+    }
+    if (state.mode === 'survival') {
+      const maxCamX = Math.max(0, (state.arenaWidth || VIRTUAL_WIDTH) - VIRTUAL_WIDTH);
+      if (maxCamX > 0) {
+        const focusPlayer = getLocalPlayer();
+        let targetFocusX = focusPlayer ? focusPlayer.x : (state.arenaWidth || VIRTUAL_WIDTH) * 0.5;
+        if (localPeer.connected && localPeer.localRole === 'monitor') {
+          const alive = state.players.filter((pl) => !pl.knockedDown);
+          if (alive.length > 0) {
+            targetFocusX = alive.reduce((sum, pl) => sum + pl.x, 0) / alive.length;
+          }
+        }
+        const desiredCamX = Math.max(0, Math.min(maxCamX, targetFocusX - VIRTUAL_WIDTH * 0.5));
+        state.cameraX += (desiredCamX - state.cameraX) * Math.min(1, FIXED_DT * 8);
+      } else {
+        state.cameraX = 0;
       }
     }
     accumulator -= FIXED_DT;

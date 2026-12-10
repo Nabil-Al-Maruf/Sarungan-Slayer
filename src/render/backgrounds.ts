@@ -473,6 +473,9 @@ function drawPerempatanGround(
   _cameraX: number,
   _time: number
 ): void {
+  const midX = arenaWidth * 0.5;
+  const off = midX - 480;
+
   // 1. Textured Dark Asphalt Base
   ctx.fillStyle = getAsphaltPattern(ctx, true);
   ctx.fillRect(0, 0, arenaWidth, VIRTUAL_HEIGHT);
@@ -480,32 +483,32 @@ function drawPerempatanGround(
   // 2. Textured Cool Concrete Sidewalk Corner Blocks
   const coolWalk = getSidewalkPattern(ctx, true);
   ctx.fillStyle = coolWalk;
-  ctx.fillRect(0, 0, 360, 210);
-  ctx.fillRect(596, 0, arenaWidth - 596, 210);
-  ctx.fillRect(0, 404, 360, VIRTUAL_HEIGHT - 404);
-  ctx.fillRect(596, 404, arenaWidth - 596, VIRTUAL_HEIGHT - 404);
+  ctx.fillRect(0, 0, 360 + off, 210);
+  ctx.fillRect(596 + off, 0, arenaWidth - (596 + off), 210);
+  ctx.fillRect(0, 404, 360 + off, VIRTUAL_HEIGHT - 404);
+  ctx.fillRect(596 + off, 404, arenaWidth - (596 + off), VIRTUAL_HEIGHT - 404);
 
   // Beveled Stone Curbs facing all 4 streets
   ctx.fillStyle = '#cbd5e1';
-  ctx.fillRect(352, 0, 10, 210);
-  ctx.fillRect(0, 202, 360, 10);
-  ctx.fillRect(596, 0, 10, 210);
-  ctx.fillRect(596, 202, arenaWidth - 596, 10);
-  ctx.fillRect(352, 404, 10, VIRTUAL_HEIGHT - 404);
-  ctx.fillRect(0, 404, 360, 10);
-  ctx.fillRect(596, 404, 10, VIRTUAL_HEIGHT - 404);
-  ctx.fillRect(596, 404, arenaWidth - 596, 10);
+  ctx.fillRect(352 + off, 0, 10, 210);
+  ctx.fillRect(0, 202, 360 + off, 10);
+  ctx.fillRect(596 + off, 0, 10, 210);
+  ctx.fillRect(596 + off, 202, arenaWidth - (596 + off), 10);
+  ctx.fillRect(352 + off, 404, 10, VIRTUAL_HEIGHT - 404);
+  ctx.fillRect(0, 404, 360 + off, 10);
+  ctx.fillRect(596 + off, 404, 10, VIRTUAL_HEIGHT - 404);
+  ctx.fillRect(596 + off, 404, arenaWidth - (596 + off), 10);
 
   // 3. The 4 Intersecting Roads (Dark speckled tarmac + warm corner lamp glow)
   ctx.fillStyle = getAsphaltPattern(ctx, true);
   ctx.fillRect(0, 212, arenaWidth, 192);
-  ctx.fillRect(362, 0, 234, VIRTUAL_HEIGHT);
+  ctx.fillRect(362 + off, 0, 234, VIRTUAL_HEIGHT);
 
   for (const [lx, ly] of [
-    [352, 205],
-    [604, 205],
-    [352, 412],
-    [604, 412],
+    [352 + off, 205],
+    [604 + off, 205],
+    [352 + off, 412],
+    [604 + off, 412],
   ]) {
     const lamp = ctx.createRadialGradient(lx, ly, 4, lx, ly, 72);
     lamp.addColorStop(0, 'rgba(250, 204, 21, 0.24)');
@@ -520,54 +523,54 @@ function drawPerempatanGround(
   ctx.save();
   ctx.fillStyle = 'rgba(9, 12, 20, 0.3)';
   ctx.beginPath();
-  ctx.roundRect(336, 198, 288, 228, 30);
+  ctx.roundRect(336 + off, 198, 288, 228, 30);
   ctx.fill();
 
   ctx.fillStyle = getPlazaTilePattern(ctx);
   ctx.strokeStyle = '#8b7355';
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.roundRect(338, 194, 284, 228, 30);
+  ctx.roundRect(338 + off, 194, 284, 228, 30);
   ctx.fill();
   ctx.stroke();
 
   ctx.strokeStyle = 'rgba(255, 248, 232, 0.42)';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(344, 200, 272, 216, 25);
+  ctx.roundRect(344 + off, 200, 272, 216, 25);
   ctx.stroke();
 
   ctx.strokeStyle = 'rgba(139, 115, 85, 0.45)';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(480, 308, 105, 0, Math.PI * 2);
+  ctx.arc(midX, 308, 105, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 
   // 5. Yellow Road Markings & White Zebra Crosswalks
   ctx.fillStyle = '#facc15';
-  for (let x = 0; x < 320; x += 48) ctx.fillRect(x, 305, 28, 6);
-  for (let x = 640; x < arenaWidth; x += 48) ctx.fillRect(x, 305, 28, 6);
-  for (let y = 0; y < 180; y += 42) ctx.fillRect(477, y, 6, 24);
-  for (let y = 430; y < VIRTUAL_HEIGHT; y += 42) ctx.fillRect(477, y, 6, 24);
+  for (let x = 0; x < 320 + off; x += 48) ctx.fillRect(x, 305, 28, 6);
+  for (let x = 640 + off; x < arenaWidth; x += 48) ctx.fillRect(x, 305, 28, 6);
+  for (let y = 0; y < 180; y += 42) ctx.fillRect(midX - 3, y, 6, 24);
+  for (let y = 430; y < VIRTUAL_HEIGHT; y += 42) ctx.fillRect(midX - 3, y, 6, 24);
 
   ctx.fillStyle = 'rgba(248, 250, 252, 0.8)';
-  for (let x = 376; x < 580; x += 22) {
+  for (let x = 376 + off; x < 580 + off; x += 22) {
     ctx.fillRect(x, 184, 14, 8);
     ctx.fillRect(x, 424, 14, 8);
   }
   for (let y = 226; y < 390; y += 22) {
-    ctx.fillRect(324, y, 8, 14);
-    ctx.fillRect(626, y, 8, 14);
+    ctx.fillRect(324 + off, y, 8, 14);
+    ctx.fillRect(626 + off, y, 8, 14);
   }
 
   // 6. North Buildings & Joyoboyo Gapura
   drawHeritageBuilding(ctx, 16, 6, 150, 110, 'TERMINAL JOYOBOYO', '#fef3c7');
-  drawHeritageBuilding(ctx, 180, 6, 150, 110, 'WARKOP SIMPANG', '#f1f5f9');
-  drawHeritageBuilding(ctx, 620, 6, 150, 110, 'DEPOT BEGAL', '#fed7aa');
-  drawHeritageBuilding(ctx, 785, 6, 150, 110, 'BENGKEL SUROBOYO', '#e2e8f0');
+  drawHeritageBuilding(ctx, 180 + Math.round(off * 0.45), 6, 150, 110, 'WARKOP SIMPANG', '#f1f5f9');
+  drawHeritageBuilding(ctx, 620 + Math.round(off * 1.1), 6, 150, 110, 'DEPOT BEGAL', '#fed7aa');
+  drawHeritageBuilding(ctx, arenaWidth - 175, 6, 150, 110, 'BENGKEL SUROBOYO', '#e2e8f0');
 
-  drawKampungGate(ctx, 396, 16, 168, 96, 'SIMPANG 4 • JOYOBOYO');
+  drawKampungGate(ctx, 396 + off, 16, 168, 96, 'SIMPANG 4 • JOYOBOYO');
 }
 
 function drawHeritageBuilding(

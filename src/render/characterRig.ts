@@ -453,15 +453,14 @@ export function drawPlayer(
     );
   }
 
-  // 3. Clean Nametag Above Head (with Hero Icon & Stocks if in Brawl)
+  // 3. Clean Nametag Above Head (with Hero Icon)
   ctx.save();
   const tagY = player.y - player.z - 60;
   const hDef = getHeroDef(player.heroId);
   const heroBadge = player.heroId ? `${hDef.avatar} ` : '';
-  const stocksText = player.brawlStocks !== undefined ? ` [${player.brawlStocks}❤️]` : '';
   const displayName = player.name
-    ? `${palette.label} • ${heroBadge}${player.name}${stocksText}`
-    : `${palette.label}${stocksText}`;
+    ? `${palette.label} • ${heroBadge}${player.name}`
+    : palette.label;
   ctx.font = '900 10.5px "Segoe UI", system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.lineWidth = 3;

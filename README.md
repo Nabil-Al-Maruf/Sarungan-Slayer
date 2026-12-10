@@ -1,10 +1,10 @@
 # ⚔️ AREK SARUNGAN SLAYER
 
-> **Game Aksi Beat 'em Up, Warkop Defense & Tawuran Smash Bros Khas Suroboyoan**  
-> *Zero Install • HTML5 Canvas 2D Engine (60 FPS) • Cross-Platform (Mobile, PC, Tablet, Smart TV) • Local Node.js + Socket.IO LAN Server & PeerJS P2P.*
+> **Game Aksi Beat 'em Up & Warkop Defense Khas Suroboyoan (1–5 Pemain)**  
+> *Zero Install • HTML5 Canvas 2D Engine (60 FPS) • Cross-Platform (Mobile, PC, Tablet, Smart TV) • Local Node.js + Socket.IO LAN Server, Bluetooth & PeerJS P2P.*
 
 [![GitHub Pages](https://img.shields.io/badge/PLAY%20ONLINE-GitHub%20Pages-24292e?style=for-the-badge&logo=github)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
-[![Version](https://img.shields.io/badge/version-2.4.0%20Epic%20Combo%20Ult%20%26%20Free%20Mixed%20Mabar-orange?style=for-the-badge)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
+[![Version](https://img.shields.io/badge/version-3.0.0%20Unique%20Heroes%2C%20Passives%20%26%20Wave%2051%2B%20Arena-orange?style=for-the-badge)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
 [![Tech Stack](https://img.shields.io/badge/tech-Node.js%20%7C%20Socket.IO%20%7C%20TypeScript%20%7C%20Canvas2D-blue?style=for-the-badge)](https://github.com/Nabil-Al-Maruf/Sarungan-Slayer)
 
 ---
@@ -17,18 +17,18 @@ Sebagai **Cak Bima** bersama 5 pendekar arek Suroboyo lainnya, kamu bangkit berb
 
 ---
 
-## 🦸‍♂️ 6 Hero Arek Suroboyo — 6 Elemen & 6 Jurus Ultimate Unik
+## 🦸‍♂️ 6 Hero Arek Suroboyo — 6 Elemen, Pasif Unik & Jurus Ultimate
 
-Setiap pendekar punya **siluet sarung, gaya tebasan, elemen khas, animasi ulti, dan dampak musuh yang 100% berbeda** (bisa dilihat live lengkap dengan animasi & matchup zombie di menu **🥋 Info Hero**):
+Setiap pendekar punya **siluet sarung, gaya tebasan, elemen khas, ability pasif unik, animasi ulti, dan dampak musuh yang 100% berbeda** (bisa dilihat live lengkap dengan animasi & matchup zombie di menu **🥋 Info Hero**). Dalam 1 room Mabar, **setiap pemain wajib memakai hero yang berbeda (Hero Unik)**!
 
-| Hero | Archetype | Elemen Khas | Jurus Ultimate & Dampak Musuh |
+| Hero | Archetype | Pasif Unik | Elemen & Ultimate |
 |---|---|---|---|
-| **🧣 Cak Bima** | *Balanced* | 🌀 **Badai Topan** *(Jangkauan lebar & knockback angin)* | **🌀 Badai Gasing Suroboyo** — Menyedot musuh ke pusat pusaran lalu meledakkan mentalan besar |
-| **🗡️ Mat Clurit** | *Assassin* | ⚡ **Petir Halilintar** *(Kilat listrik & stun lumpuh)* | **⚡ Tebasan Petir Halilintar** — Stun listrik 1.8 detik + Eksekusi +40% DMG ke musuh sekarat |
-| **🥊 Bang Bambang** | *Juggernaut* | ❄️ **Es Gletser** *(Kristal es & beku stun)* | **❄️ Hantam Gletser Es** — Pilar es beku 1.8 detik + Pemecah Perisai (+50% DMG ke Boss/Tank) |
-| **🎋 Gus Dimas** | *Zoner (3× Jump)* | ✨ **Cahaya Suci** *(Karomah lifesteal & cas ulti)* | **🐉 Naga Barong & Bambu Suci** — Naga menembus barisan musuh + heal 25% HP tim |
-| **🧨 Pak RT Karbit** | *Trapper* | 🔥 **Api Kobaran** *(Lidah api & bonus bakar)* | **💥 Meriam Bazooka Karbit** — 3 roket artileri + kawah api membara 3.5 detik di tanah |
-| **💃 Mbak Sri** | *Acrobat* | 🍃 **Daun Rimba** *(Daun silet & angkat ke udara)* | **🍃 Badai Daun Sutra** — Pusaran daun tajam 360° menjuggle musuh di udara + lemparan spiral |
+| **🧣 Cak Bima** | *Balanced* | **Semangat Pendekar** *(Kombo ke-3: +25% Dmg & +15% Speed 2d)* | 🌀 **Badai Topan** • **Badai Gasing Suroboyo** |
+| **🗡️ Mat Clurit** | *Assassin* | **Naluri Algojo** *(+30% Dmg musuh <40% HP + Dash Setrum)* | ⚡ **Petir Halilintar** • **Tebasan Petir Halilintar** |
+| **🥊 Bang Bambang** | *Juggernaut* | **Badan Wesi Kebal** *(-20% Damage diterima + Beku Balik)* | ❄️ **Es Gletser** • **Hantam Gletser Es** |
+| **🎋 Gus Dimas** | *Zoner (3× Jump)* | **Aura Karomah** *(+15% Cas Ulti + Heal +4 HP tim tiap 5d)* | ✨ **Cahaya Suci** • **Naga Barong & Bambu Suci** |
+| **🧨 Pak RT Karbit** | *Trapper* | **Uang Keamanan & Mesiu** *(+10% Koin + Petasan AoE hit ke-3)* | 🔥 **Api Kobaran** • **Meriam Bazooka Karbit** |
+| **💃 Mbak Sri** | *Acrobat* | **Langkah Srikandi** *(Dash 25% lebih cepat + Serangan Empowered)* | 🍃 **Daun Rimba** • **Badai Daun Sutra** |
 
 ---
 
@@ -40,42 +40,26 @@ Khusus mode **Mabar Co-op Survival (1–5 Pemain)**, ketika **2, 3, 4, atau 5 pe
 - **💥 4× Quartet Cataclysm:** *Kuartet Bencana Elemen* — animasi *Silang 4 Penjuru Layar*.
 - **👑 5× Penta Ultimate:** *Kebangkitan 5 Pendekar Suroboyo* — animasi *Pentagram 5 Elemen + Retakan Kaca Dimensi + Full Heal 100% Tim!*
 
-*(Di mode **Brawl PvP**, ulti kombinasi dinonaktifkan agar duel antar pemain tetap murni & kompetitif.)*
+## 🎮 Mode Permainan & 3 BGM Berbeda
 
----
+Setiap mode memiliki **BGM (musik latar) tersendiri**: **Menu Utama** (`menu_theme.mp3`), **Story Mode** (`battle_theme.mp3`), dan **Mabar / Survival** (`mabar_theme.mp3`).
 
-## 🎮 Mode Permainan & 4 BGM Berbeda
-
-Setiap mode memiliki **BGM (musik latar) tersendiri**: **Menu Utama** (`menu_theme.mp3`), **Story Mode** (`battle_theme.mp3`), **Mabar / Survival** (`mabar_theme.mp3`), dan **Smash Brawl** (`brawl_theme.mp3`).
-
-### 1. 🥊 Super Smash Bros Tawuran (Snappy Balanced PvP — Max 6 Pemain / Bot AI)
-- **Ring-Out Blast Zone & 3 Stocks:** Lontarkan lawan keluar arena (kiri, kanan, atas, bawah) untuk K.O.!
-- **Mekanisme Pertarungan Snappy (v1.9.1):**
-  - **Coyote Time & Jump Buffer** untuk kontrol lompat super responsif di tepi platform.
-  - **Up-Diagonal Recovery Dash (`Atas + Dash` di udara)** untuk penyelamatan darurat kembali ke panggung.
-  - **Serangan Berarah:** `Bawah + Melee` di udara memicu **⬇️ Meteor Spike**, `Atas + Melee` memicu **Up-Launcher** untuk combo udara, dan kombo darat maju dengan micro-lunge.
-  - **Jejak Asap Smash Launch & Comeback Meter** (+4% cas Ult saat menerima serangan).
-- **Seimbang di Semua Hero:** Stat 6 Hero, durasi Ulti (`2.2s`), knockback, dan hitstun diseimbangkan khusus PvP.
-- **3 Peta Arena:** Alun-Alun, Atap Warga (jurang tengah), dan Jembatan Kali, plus *Soft Platform Drop* (`Bawah + Lompat`) dan **Kendi Emas (Smash Ball)**.
-
-### 2. ⚔️ Story Mode (Petualangan 3 Babak)
+### 1. ⚔️ Story Mode (Petualangan 3 Babak)
 - **Babak 1 • Gang Tambak & Kenjeran** vs *Cak Koordinator*
 - **Babak 2 • Kawasan Jalan Tunjungan** vs *Jagoan Tunjungan*
 - **Babak 3 • Jembatan Suramadu (Malam)** vs *Raja Sarung Baja*
 
-### 3. 🛡️ Survival Mode (Warkop Defense 1–100 Wave — Solo & Mabar Co-op)
+### 2. 🛡️ Survival Mode (Warkop Defense 1–100 Wave — Solo & Mabar Co-op 1–5 Pemain)
 - **Dikunci Sampai Wave 100/100:** Tuntaskan seluruh 100 Wave & kalahkan **👑 Final Boss Raja Sarung Baja Suramadu** di Wave 100 untuk meraih gelar **Pendekar Abadi Suroboyo**!
-- **Sistem Event Gelombang Anti-Bosan:** Agar pertarungan terus segar hingga Wave 100, gelombang bergantian memicu event spesial:
-  - **💨 Serbuan Kilat:** Musuh cepat membanjiri arena (75% HP, +35% cas Ulti).
-  - **👻 Malam Jumat Mistis:** Pocong, Kuntilanak & Dukun mendominasi (+35% Uang Receh).
-  - **🪙 Hujan Kendi Emas:** Peti/Kendi jatuh lebih sering (+50% Uang Receh).
-  - **⚡ Badai Petir Suroboyo:** Sambaran kilat menyambar zombie di arena tiap 3.2 detik!
-  - **🔥 Overdrive Ulti 2×:** Bar Ultimate terisi 2× lebih cepat untuk pesta Resonansi Gabungan!
-- **Rotasi 4 Peta & Milestone:** Peta berotasi tiap 10 Wave sepanjang 1–100 + bonus +150 Receh & +150 HP Pos Warkop tiap kelipatan 10 Wave.
-- **Warung Warkop (`[B]`):** Upgrade Barikade Lv.1–4, Core HP, Tameng Gaib, Menara Mercon, dan **Upgrade Elemen khas Hero pilihanmu (Lv.1–3)**.
-- **Buff Atribut Tiap 2 Wave:** Pilih 1 dari 3 kartu buff secara independen untuk setiap pemain.
+- **Tingkat Kesulitan Dinamis 1–5 Orang:** HP, jumlah zombie, jeda spawn, damage zombie, serta bonus koin co-op otomatis menyesuaikan jumlah pemain dari **Solo (1P)** hingga **Full Team (5P)**.
+- **Peningkatan Wave 31+ (4 Arah) & Wave 51+ (Arena 1360px):**
+  - Mulai **Wave 31+**, serangan datang dari 4 penjuru (termasuk Selatan) dengan Barikade Bawah dan panah peringatan tepi layar.
+  - Mulai **Wave 51+**, arena diperluas menjadi **1360px** dengan kamera dinamis yang mengikuti gerakan pemain serta ancaman **Double Boss** di Wave 60/70/80/90!
+- **Modifikasi Turret Pos Warkop Lv.1–4:** Lv.1 Ketapel Krikil, **Lv.2 Pecut Mercon Kembar (2 peluru)**, **Lv.3 Meriam Karbit AoE (ledakan area)**, hingga **Lv.4 Tesla-Gatling Listrik (3 tembakan + Stun & Chain Lightning)**!
+- **Warung Warkop (`[B]`):** Upgrade **Basic Attack**, **Serangan Pecut**, & **Kekuatan Ulti (Lv.0–5)**, Upgrade Elemen Hero (Lv.1–3), Barikade Lv.1–4, Core HP, Tameng Gaib, dan Menara Pos dengan harga & ekonomi koin yang lebih seimbang.
+- **Sistem Event Gelombang Anti-Bosan & Buff Tiap 2 Wave:** 6 Event gelombang (*Serbuan Kilat*, *Malam Jumat Mistis*, *Hujan Kendi Emas*, *Badai Petir*, *Overdrive Ulti 2×*, *Boss Invasion*) + 16 Buff Atribut.
 
-### 4. 🥋 Pelatihan Dojo (Sandbox)
+### 3. 🥋 Pelatihan Dojo (Sandbox)
 - Bebas gonta-ganti 6 Hero, 6 Elemen (Lv.1–3), 6 Jurus Ultimate, serta isi 100% bar Ulti instan.
 
 ---
@@ -95,8 +79,7 @@ Setiap mode memiliki **BGM (musik latar) tersendiri**: **Menu Utama** (`menu_the
 | Tombol | Fungsi |
 |---|---|
 | `W`, `A`, `S`, `D` / `Panah` | Bergerak 8-Arah |
-| `Space` | Lompat (Multi-Jump khusus Smash Brawl) |
-| `S + Space` | Turun Tembus Platform (Brawl) |
+| `Space` | Lompat |
 | `Shift` / `L` | Dash Ngeles Cepat |
 | `J` / `Z` | Serangan Melee / Kombo Hero |
 | `K` / `X` | Proyektil / Skill Jarak Jauh |
@@ -130,6 +113,7 @@ Buka `http://localhost:3000` di Laptop, dan buka alamat IP LAN (misal `http://19
 
 ## 📝 Riwayat Versi Terbaru
 
+- **v3.0.0:** **Overhaul Besar Survival & Mabar Co-op:** Menghapus mode Smash Brawl sepenuhnya untuk fokus pada Story & Survival 100 Wave; mewajibkan **Hero Unik tidak boleh kembar di Mabar**; menambahkan **6 Ability Pasif Unik** untuk setiap Pendekar; menambahkan **Upgrade Basic Attack, Pecut, & Ulti (Lv.0–5)** di Warung Warkop; **Scaling Kesulitan Dinamis 1–5 Pemain** & keseimbangan harga/koin; **Modifikasi Turret Lv.1–4** (*Twin Bolts*, *Meriam Karbit AoE*, *Tesla-Gatling Listrik*); peningkatan **Wave 31+ 4-Arah** + **Wave 51+ Perluasan Arena 1360px** dengan kamera dinamis & Double Boss; pemangkasan animasi partikel berlebihan, serta perbaikan UX menu ber-langkah yang ramah pengguna.
 - **v2.4.0:** **Overhaul Animasi Ulti Bareng (Resonansi Gabungan)** dengan *slam micro-shake*, panel elastis berantai, inti cakra Resonansi + konduit energi, tebasan kilau silang kembar, serta efek arena finisher lebih megah (*forked lightning*, kristal es + berlian salju, kepala naga berkemilau, pita sutra bercahaya, & pecahan kaca dimensi); plus **Bebas Campur Stick & Layar Sendiri dalam 1 Room Mabar** (sinkronisasi peran `set_role` langsung di Lobi & menu Pause, slot penuh `p1..p6` untuk Host Monitor, serta auto-enter & layar hasil untuk Stick Controller).
 - **v2.3.1:** Mengunci render game **maksimal 60 FPS** (`MAX_FPS = 60` + `shouldRenderFrame`) agar stabil dan hemat baterai di layar 90Hz/120Hz/144Hz serta tampilan label `BT` saat memakai Bluetooth Direct P2P.
 - **v2.3.0:** Memperjelas **Efek Beku Es** (balok es kristal bening + duri es + `BEKU!`) & **Stun Petir/Pusing** pada zombie maupun petarung Brawl; **Buff Cak Bima** (damage dasar, elemen *Badai*, Pecut Kilat, serta pusaran tarik & ledakan akhir *Badai Gasing*); **Penyeimbangan Pak RT & Sedot Darah** (cooldown internal `0.65s` & batas stack lifesteal serta perbaikan double-hit/ult *Mercon Banting*); **Sinkronisasi jalur api Naga Barong Gus Dimas** tepat di sepanjang lintasan naga; serta **Mode Mabar Bluetooth (0 Kuota)** (Bluetooth PAN, Direct Offline P2P, & Gamepad Bluetooth).

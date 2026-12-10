@@ -44,14 +44,19 @@ export function resolveCombat(state: GameState, dt: number): void {
       const aimY = Math.sin(player.meleeAngle);
       const elem = player.slashElement || 'none';
       const elemLevel = player.slashElementLevel || 1;
+      const basicLv = player.basicUpgradeLv || 0;
+      const sriEmpowered = player.heroId === 'mbak_sri' && (player.passiveBuffTimer || 0) > 0;
       const extraReach =
         (elem === 'badai' ? 18 * elemLevel : 0) +
-        Math.round(MELEE_REACH * ((player.meleeReachMult || 1) - 1));
+        Math.round(MELEE_REACH * ((player.meleeReachMult || 1) - 1)) +
+        basicLv * 4 +
+        (sriEmpowered ? Math.round(MELEE_REACH * 0.25) : 0);
 
       for (const enemy of state.enemies) {
         if (enemy.hp <= 0 || enemy.lastHitSwingId === player.meleeSwingId) continue;
         if (inMeleeArc(player.x, player.y, aimX, aimY, enemy.x, enemy.y, enemy.radius, extraReach)) {
           enemy.lastHitSwingId = player.meleeSwingId;
+          player.passiveHitCounter = (player.passiveHitCounter || 0) + 1;
           const dx = enemy.x - player.x;
           const dy = enemy.y - player.y;
           const d = Math.hypot(dx, dy) || 1;
@@ -59,7 +64,47 @@ export function resolveCombat(state: GameState, dt: number): void {
           const ny = dy / d;
 
           // Perisai Kardus blocks frontal melee attacks!
-          let finalDmg = Math.round(MELEE_DAMAGE * player.dmgMult * (player.meleeComboStep === 2 ? 1.22 : 1));
+          let finalDmg = Math.round(
+            MELEE_DAMAGE *
+              player.dmgMult *
+              (1 + basicLv * 0.14) *
+              (player.meleeComboStep === 2 ? 1.22 : 1) *
+              (sriEmpowered ? 1.2 : 1)
+          );
+          if (sriEmpowered) {
+            player.passiveBuffTimer = 0;
+          }
+          // Hero Passives: Cak Bima 3rd-hit surge, Mat Clurit execute (<40% HP), Pak RT 3rd-hit firecracker
+          if (player.heroId === 'bima' && player.meleeComboStep === 2) {
+            finalDmg = Math.round(finalDmg * 1.25);
+            player.passiveBuffTimer = 2.0;
+          } else if (player.heroId === 'mat_clurit' && enemy.hp < enemy.maxHp * 0.4) {
+            finalDmg = Math.round(finalDmg * 1.3);
+          } else if (player.heroId === 'pak_rt' && player.passiveHitCounter % 3 === 0) {
+            for (const near of state.enemies) {
+              if (near.hp <= 0 || near === enemy) continue;
+              if (Math.hypot(near.x - enemy.x, near.y - enemy.y) <= 55 + near.radius) {
+                near.hp = Math.max(0, near.hp - Math.round(12 * player.dmgMult));
+                near.hitFlashTimer = 0.1;
+              }
+            }
+            for (let sp = 0; sp < 5; sp++) {
+              state.particles.push({
+                x: enemy.x,
+                y: enemy.y,
+                z: 14,
+                vx: (Math.random() - 0.5) * 160,
+                vy: (Math.random() - 0.5) * 140,
+                vz: 80 + Math.random() * 80,
+                size: 3.5,
+                color: '#fb923c',
+                alpha: 1,
+                life: 0.22,
+                maxLife: 0.22,
+                gravity: 220,
+              });
+            }
+          }
           if ((player.critChance || 0) > 0 && Math.random() < (player.critChance || 0)) {
             finalDmg = Math.round(finalDmg * 2);
             state.floatingTexts.push({
@@ -294,7 +339,7 @@ export function resolveCombat(state: GameState, dt: number): void {
                 state,
                 enemy,
                 player,
-                Math.round(28 * player.dmgMult * (player.ultDmgMult || 1)),
+                Math.round(28 * player.dmgMult * (player.ultDmgMult || 1) * (1 + (player.ultUpgradeLv || 0) * 0.2)),
                 swirlVx,
                 swirlVy,
                 0,
@@ -339,7 +384,7 @@ export function resolveCombat(state: GameState, dt: number): void {
                 state,
                 enemy,
                 player,
-                Math.round(135 * player.dmgMult * (player.ultDmgMult || 1)),
+                Math.round(135 * player.dmgMult * (player.ultDmgMult || 1) * (1 + (player.ultUpgradeLv || 0) * 0.2)),
                 nx * 440,
                 ny * 440,
                 160,
@@ -370,7 +415,7 @@ export function resolveCombat(state: GameState, dt: number): void {
                 state,
                 enemy,
                 player,
-                Math.round(16 * player.dmgMult),
+                Math.round(16 * player.dmgMult * (player.ultDmgMult || 1) * (1 + (player.ultUpgradeLv || 0) * 0.2)),
                 nx * 140,
                 ny * 140,
                 185, // Continuous airborne juggle!
@@ -397,7 +442,16 @@ export function resolveCombat(state: GameState, dt: number): void {
             if (d <= silkRadius + 40) {
               const nx = d > 0.1 ? dx / d : 1;
               const ny = d > 0.1 ? dy / d : 0;
-              hitEnemy(state, enemy, player, Math.round(52 * player.dmgMult), nx * 240, ny * 240, 290, false);
+              hitEnemy(
+                state,
+                enemy,
+                player,
+                Math.round(52 * player.dmgMult * (player.ultDmgMult || 1) * (1 + (player.ultUpgradeLv || 0) * 0.2)),
+                nx * 240,
+                ny * 240,
+                290,
+                false
+              );
               state.floatingTexts.push({
                 x: enemy.x,
                 y: enemy.y - enemy.z - 42,
@@ -573,6 +627,37 @@ export function resolveCombat(state: GameState, dt: number): void {
           isTower ? 'tower' : undefined
         );
 
+        // Modified Tower Lv.4 Tesla-Gatling Electric Stun + Chain Lightning Arc
+        if (isTower && proj.color === '#38bdf8' && enemy.hp >= 0) {
+          enemy.stunTimer = Math.max(enemy.stunTimer, 0.7);
+          if (enemy.stunKind !== 'freeze') enemy.stunKind = 'electric';
+          const chain = state.enemies.find(
+            (other) => other !== enemy && other.hp > 0 && Math.hypot(other.x - enemy.x, other.y - enemy.y) <= 115
+          );
+          if (chain) {
+            hitEnemy(state, chain, undefined, Math.round(projDmg * 0.55), 0, 0, 0, false, 'tower');
+            chain.stunTimer = Math.max(chain.stunTimer, 0.55);
+            if (chain.stunKind !== 'freeze') chain.stunKind = 'electric';
+            for (let s = 0; s < 4; s++) {
+              const t = s / 4;
+              state.particles.push({
+                x: enemy.x + (chain.x - enemy.x) * t,
+                y: enemy.y + (chain.y - enemy.y) * t,
+                z: 18,
+                vx: 0,
+                vy: 0,
+                vz: 20,
+                size: 3,
+                color: '#38bdf8',
+                alpha: 1,
+                life: 0.14,
+                maxLife: 0.14,
+                gravity: 0,
+              });
+            }
+          }
+        }
+
         // Mbak Sri: Piring Terbang auto-ricochets to nearest enemy!
         if (proj.kind === 'piring' && (proj.bouncesLeft ?? 0) > 0 && proj.pierceLeft > 0) {
           let nextTarget: EnemyState | null = null;
@@ -609,17 +694,20 @@ export function resolveCombat(state: GameState, dt: number): void {
       }
     }
 
+    const minProjX = state.mode === 'survival' ? -80 : state.cameraX - 80;
+    const maxProjX = state.mode === 'survival' ? (state.arenaWidth || 960) + 80 : state.cameraX + 1040;
     const expired =
       proj.life <= 0 ||
       proj.pierceLeft <= 0 ||
-      proj.x < state.cameraX - 80 ||
-      proj.x > state.cameraX + 1040 ||
+      proj.x < minProjX ||
+      proj.x > maxProjX ||
       proj.y < -60 ||
       proj.y > state.arenaHeight + 60;
 
     if (expired) {
       if (proj.kind === 'mercon' || proj.kind === 'mercon_bomb') {
         const isCluster = proj.kind === 'mercon_bomb';
+        const isTower = proj.ownerId === 'tower';
         const blastRadius = isCluster ? 74 : 85;
         const blastDmg = isCluster ? Math.round(proj.damage * 0.9) : proj.damage;
         state.soundQueue.push('crate_break');
@@ -632,9 +720,9 @@ export function resolveCombat(state: GameState, dt: number): void {
           if (d <= blastRadius + e.radius) {
             const nx = d > 0.1 ? (e.x - proj.x) / d : 1;
             const ny = d > 0.1 ? (e.y - proj.y) / d : 0;
-            const ultReward = isCluster && !grantedBlastUlt ? 6 : 0;
+            const ultReward = !isTower && isCluster && !grantedBlastUlt ? 6 : 0;
             grantedBlastUlt = true;
-            hitEnemy(state, e, owner, blastDmg, nx * 320, ny * 320, ultReward, false);
+            hitEnemy(state, e, owner, blastDmg, nx * 320, ny * 320, ultReward, false, isTower ? 'tower' : undefined);
           }
         }
         if (!isCluster) {
@@ -974,9 +1062,14 @@ export function handleDefenseKill(
 
     const waveEv = state.survival?.waveEvent;
     const evCoinMult = waveEv === 'golden_kendi_rain' ? 1.5 : waveEv === 'kuntilanak_night' ? 1.35 : 1.0;
+    const waveCoinScale = 1 + Math.min(0.8, Math.floor((wave - 1) / 10) * 0.1);
+    const coopCoinScale = 1 + Math.max(0, state.players.length - 1) * 0.08;
 
     for (const p of recipients) {
-      const reward = Math.round(splitBase * (p.coinMult ?? 1) * evCoinMult);
+      const pakRtCoin = p.heroId === 'pak_rt' ? 1.1 : 1.0;
+      const reward = Math.round(
+        splitBase * (p.coinMult ?? 1) * evCoinMult * waveCoinScale * coopCoinScale * pakRtCoin
+      );
       p.coins += reward;
       state.floatingTexts.push({
         x: p.x,
@@ -1084,7 +1177,9 @@ export function hitEnemy(
   enemy.scaleY = 0.76;
 
   if (attacker && ultGain > 0 && attacker.ultActiveTimer <= 0) {
-    attacker.ult = Math.min(attacker.maxUlt, attacker.ult + ultGain);
+    const ultLvBonus = 1 + (attacker.ultUpgradeLv || 0) * 0.08;
+    const gusPassiveUlt = attacker.heroId === 'gus_dimas' ? 1.15 : 1.0;
+    attacker.ult = Math.min(attacker.maxUlt, attacker.ult + Math.round(ultGain * ultLvBonus * gusPassiveUlt));
   }
   if (
     attacker &&
@@ -1150,13 +1245,15 @@ export function hitEnemy(
         // Massive Boss Victory Jackpot shared equally across all players!
         const wave = state.survival?.wave ?? 10;
         const bossJackpot = Math.round(250 + wave * 15);
+        const waveCoinScale = 1 + Math.min(0.8, Math.floor((wave - 1) / 10) * 0.1);
         const eligible = state.players.filter((p) => !p.knockedDown);
         const recipients = eligible.length > 0 ? eligible : state.players;
         const count = Math.max(1, recipients.length);
         const splitJackpot = Math.ceil(bossJackpot / count);
 
         for (const p of recipients) {
-          const reward = Math.round(splitJackpot * (p.coinMult ?? 1));
+          const pakRtCoin = p.heroId === 'pak_rt' ? 1.1 : 1.0;
+          const reward = Math.round(splitJackpot * (p.coinMult ?? 1) * waveCoinScale * pakRtCoin);
           p.coins += reward;
           state.floatingTexts.push({
             x: p.x,
@@ -1210,11 +1307,17 @@ export function hitEnemy(
         });
       } else {
         const baseReward = getZombieCoinReward(enemy.kind);
+        const wave = state.survival?.wave ?? 1;
         const waveEv = state.survival?.waveEvent;
         const evCoinMult = waveEv === 'golden_kendi_rain' ? 1.5 : waveEv === 'kuntilanak_night' ? 1.35 : 1.0;
+        const waveCoinScale = 1 + Math.min(0.8, Math.floor((wave - 1) / 10) * 0.1);
+        const coopCoinScale = 1 + Math.max(0, state.players.length - 1) * 0.08;
         const recipient = attacker ?? state.players[0];
         if (recipient) {
-          const reward = Math.round(baseReward * (recipient.coinMult ?? 1) * evCoinMult);
+          const pakRtCoin = recipient.heroId === 'pak_rt' ? 1.1 : 1.0;
+          const reward = Math.round(
+            baseReward * (recipient.coinMult ?? 1) * evCoinMult * waveCoinScale * coopCoinScale * pakRtCoin
+          );
           recipient.coins += reward;
           state.floatingTexts.push({
             x: enemy.x,

@@ -96,6 +96,12 @@ export function createPlayer(
     scaleY: 1,
     animTime: 0,
     afterimages: [],
+    basicUpgradeLv: 0,
+    pecutUpgradeLv: 0,
+    ultUpgradeLv: 0,
+    passiveTimer: 0,
+    passiveBuffTimer: 0,
+    passiveHitCounter: 0,
   };
 }
 
@@ -121,6 +127,23 @@ export function updatePlayer(
   if ((player.comboResetTimer ?? 0) > 0) {
     player.comboResetTimer = Math.max(0, (player.comboResetTimer ?? 0) - dt);
     if (player.comboResetTimer === 0) player.meleeComboStep = 0;
+  }
+  if ((player.passiveBuffTimer ?? 0) > 0) {
+    player.passiveBuffTimer = Math.max(0, (player.passiveBuffTimer ?? 0) - dt);
+  }
+
+  // Hero Passive: Gus Dimas — Aura Karomah (auto-heal self + allies every 5s)
+  if (player.heroId === 'gus_dimas' && !player.knockedDown && player.hp > 0) {
+    player.passiveTimer = (player.passiveTimer ?? 0) + dt;
+    if (player.passiveTimer >= 5.0) {
+      player.passiveTimer = 0;
+      for (const ally of state.players) {
+        if (ally.knockedDown || ally.hp <= 0 || ally.hp >= ally.maxHp) continue;
+        if (ally.id === player.id || Math.hypot(ally.x - player.x, ally.y - player.y) <= 220) {
+          ally.hp = Math.min(ally.maxHp, ally.hp + 4);
+        }
+      }
+    }
   }
 
   const hDefPlayer = getHeroDef(player.heroId);
@@ -182,11 +205,12 @@ export function updatePlayer(
       });
 
       // Strike all visible enemies with balanced high-voltage lightning + Assassin Execute (+40% vs <50% HP)
+      const ultScale = (player.ultDmgMult || 1) * (1 + (player.ultUpgradeLv || 0) * 0.2);
       const activeEnemies = state.enemies.filter((e) => e.hp > 0);
       for (const e of activeEnemies) {
         const isExecute = e.hp < e.maxHp * 0.5;
         const base = e.isBoss ? 225 : 175;
-        const dmg = Math.round(base * (isExecute ? 1.4 : 1.0) * player.dmgMult);
+        const dmg = Math.round(base * (isExecute ? 1.4 : 1.0) * player.dmgMult * ultScale);
         e.hp = Math.max(0, e.hp - dmg);
         e.hitFlashTimer = 0.3;
         e.stunTimer = Math.max(e.stunTimer, 1.8); // Balanced 1.8s Electric Stun
@@ -227,7 +251,7 @@ export function updatePlayer(
           (other) => other !== e && other.hp > 0 && Math.hypot(other.x - e.x, other.y - e.y) <= 140
         );
         if (chainTarget) {
-          const chainDmg = Math.round(85 * player.dmgMult);
+          const chainDmg = Math.round(85 * player.dmgMult * ultScale);
           chainTarget.hp = Math.max(0, chainTarget.hp - chainDmg);
           chainTarget.hitFlashTimer = 0.25;
           chainTarget.stunTimer = Math.max(chainTarget.stunTimer, 1.6);
@@ -293,6 +317,7 @@ export function updatePlayer(
       });
 
       const baseAngle = Math.atan2(player.dirY, player.dirX);
+      const ultScale = (player.ultDmgMult || 1) * (1 + (player.ultUpgradeLv || 0) * 0.2);
       const angles = [baseAngle - 0.22, baseAngle, baseAngle + 0.22];
       for (const ang of angles) {
         state.projectiles.push({
@@ -305,7 +330,7 @@ export function updatePlayer(
           vy: Math.sin(ang) * (PROJ_SPEED * 1.35),
           angle: ang,
           radius: 24,
-          damage: Math.round(145 * player.dmgMult),
+          damage: Math.round(145 * player.dmgMult * ultScale),
           pierceLeft: 1, // Explodes on hit or end of life
           hitIds: [],
           life: 0.65,
@@ -352,6 +377,7 @@ export function updatePlayer(
       }
 
       const nagaAngle = Math.atan2(player.dirY, player.dirX);
+      const ultScale = (player.ultDmgMult || 1) * (1 + (player.ultUpgradeLv || 0) * 0.2);
       state.projectiles.push({
         id: state.nextEntityId++,
         ownerId: player.id,
@@ -363,7 +389,7 @@ export function updatePlayer(
         angle: nagaAngle,
         trailTimer: 0.01,
         radius: 52,
-        damage: Math.round(190 * player.dmgMult),
+        damage: Math.round(190 * player.dmgMult * ultScale),
         pierceLeft: 999,
         hitIds: [],
         life: 1.2,
@@ -392,6 +418,7 @@ export function updatePlayer(
         maxLife: 1.4,
       });
 
+      const ultScale = (player.ultDmgMult || 1) * (1 + (player.ultUpgradeLv || 0) * 0.2);
       const quakeRadius = 215;
       for (const e of state.enemies) {
         if (e.hp <= 0) continue;
@@ -404,7 +431,7 @@ export function updatePlayer(
             e.kind === 'zombie_gendruwo' ||
             e.kind === 'zombie_buto_ijo';
           const base = e.isBoss ? 200 : 175;
-          const dmg = Math.round(base * (isArmored ? 1.5 : 1.0) * player.dmgMult);
+          const dmg = Math.round(base * (isArmored ? 1.5 : 1.0) * player.dmgMult * ultScale);
           e.hp = Math.max(0, e.hp - dmg);
           e.hitFlashTimer = 0.32;
           e.stunTimer = Math.max(e.stunTimer, 2.0);
@@ -509,11 +536,27 @@ export function updatePlayer(
     player.dashDirX = len > 0 ? player.dirX : player.dirX;
     player.dashDirY = len > 0 ? player.dirY : player.dirY;
     player.dashTimer = DASH_DURATION;
-    player.dashCooldown = DASH_COOLDOWN * player.cdMult;
+    const sriDashMult = player.heroId === 'mbak_sri' ? 0.75 : 1.0;
+    player.dashCooldown = DASH_COOLDOWN * player.cdMult * sriDashMult;
     player.invulnTimer = Math.max(player.invulnTimer, DASH_DURATION + 0.08);
     player.scaleX = 1.3;
     player.scaleY = 0.76;
     state.soundQueue.push('dash');
+
+    if (player.heroId === 'mbak_sri') {
+      player.passiveBuffTimer = 2.0; // Empowered next strike (+25% reach, +20% dmg)
+    } else if (player.heroId === 'mat_clurit') {
+      // Mat Clurit Passive: Dash electric zap nearby foes
+      for (const e of state.enemies) {
+        if (e.hp <= 0) continue;
+        if (Math.hypot(e.x - player.x, e.y - player.y) <= 95 + e.radius) {
+          e.hp = Math.max(0, e.hp - Math.round(18 * player.dmgMult));
+          e.stunTimer = Math.max(e.stunTimer, 0.45);
+          if (e.stunKind !== 'freeze') e.stunKind = 'electric';
+          e.hitFlashTimer = 0.14;
+        }
+      }
+    }
   }
 
   // Ground X/Y velocity (Hero-scaled speed & dash feel + run dust)
@@ -534,8 +577,9 @@ export function updatePlayer(
     }
   } else {
     const ultSpeedMult = player.ultActiveTimer > 0 ? 1.15 : 1;
+    const bimaSpdBonus = player.heroId === 'bima' && (player.passiveBuffTimer || 0) > 0 ? 1.15 : 1;
     const heroSpeedScale = (hDefPlayer.moveSpeed || 215) / 215;
-    const effSpeed = MOVE_SPEED * heroSpeedScale * player.speedMult * ultSpeedMult;
+    const effSpeed = MOVE_SPEED * heroSpeedScale * player.speedMult * ultSpeedMult * bimaSpdBonus;
     const targetVx = ix * effSpeed;
     const targetVy = iy * effSpeed;
 
@@ -735,13 +779,14 @@ export function updatePlayer(
   // Secondary — 6 Distinct Hero Ranged Attacks (Pecut & Jurus Jarak Jauh)
   if (input.projPressed && player.projCooldown <= 0 && player.ultActiveTimer <= 0) {
     const hDef = hDefPlayer;
-    player.projCooldown = PROJ_COOLDOWN * player.cdMult;
+    const pecutLv = player.pecutUpgradeLv || 0;
+    player.projCooldown = PROJ_COOLDOWN * player.cdMult * (1 - pecutLv * 0.05);
     player.scaleX = 1.26;
     player.scaleY = 0.8;
     state.soundQueue.push('pecut');
 
     const angle = Math.atan2(player.dirY, player.dirX);
-    const baseDmg = PROJ_DAMAGE * player.dmgMult * (player.projDmgMult || 1);
+    const baseDmg = PROJ_DAMAGE * player.dmgMult * (player.projDmgMult || 1) * (1 + pecutLv * 0.18);
     const sx = player.x + player.dirX * 22;
     const sy = player.y + player.dirY * 18;
 
@@ -946,10 +991,23 @@ export function damagePlayer(
 ): void {
   if (player.invulnTimer > 0 || player.ultActiveTimer > 0) return;
 
-  const mitigated = Math.max(1, Math.round(amount * (1 - (player.armorReduction || 0))));
+  const heroDr = player.heroId === 'bambang' ? 0.2 : 0;
+  const totalReduction = Math.min(0.7, (player.armorReduction || 0) + heroDr);
+  const mitigated = Math.max(1, Math.round(amount * (1 - totalReduction)));
   player.hp = Math.max(0, player.hp - mitigated);
   player.invulnTimer = 0.85;
   player.hitFlashTimer = 0.16;
+
+  // Bang Bambang Passive: Counter freeze-stun attackers nearby
+  if (player.heroId === 'bambang') {
+    for (const e of state.enemies) {
+      if (e.hp <= 0) continue;
+      if (Math.hypot(e.x - player.x, e.y - player.y) <= 85 + e.radius) {
+        e.stunTimer = Math.max(e.stunTimer, 0.7);
+        e.stunKind = 'freeze';
+      }
+    }
+  }
   player.vx = kbX * 240;
   player.vy = kbY * 240;
   player.vz = 170;
