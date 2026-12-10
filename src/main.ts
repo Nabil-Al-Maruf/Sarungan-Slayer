@@ -33,7 +33,7 @@ import {
   TOWER_UPGRADE_COST,
   type ShopItemId,
 } from './modes/survival';
-import { LocalPeerManager } from './net/localPeer';
+import { LocalPeerManager, type DiscoveredBtDevice } from './net/localPeer';
 import {
   packGameSnapshot,
   type CompactGameSnapshot,
@@ -160,6 +160,13 @@ const connModeWifiBtn = document.getElementById('conn-mode-wifi') as HTMLButtonE
 const connModeBtBtn = document.getElementById('conn-mode-bt') as HTMLButtonElement | null;
 const btP2pPanel = document.getElementById('bluetooth-p2p-panel') as HTMLDivElement | null;
 const btLanHintEl = document.getElementById('bt-lan-hint') as HTMLElement | null;
+const btnBtCreateRoom = document.getElementById('btn-bt-create-room') as HTMLButtonElement | null;
+const btnBtScanAll = document.getElementById('btn-bt-scan-all') as HTMLButtonElement | null;
+const btnBtScanOs = document.getElementById('btn-bt-scan-os') as HTMLButtonElement | null;
+const btRadarDotEl = document.getElementById('bt-radar-dot') as HTMLElement | null;
+const btRadarStatusEl = document.getElementById('bt-radar-status') as HTMLElement | null;
+const btRoomListEl = document.getElementById('bt-room-list') as HTMLDivElement | null;
+const btDeviceListEl = document.getElementById('bt-device-list') as HTMLDivElement | null;
 const btnBtCreateOffer = document.getElementById('btn-bt-create-offer') as HTMLButtonElement | null;
 const btHostOfferOut = document.getElementById('bt-host-offer-out') as HTMLTextAreaElement | null;
 const btnBtCopyOffer = document.getElementById('btn-bt-copy-offer') as HTMLButtonElement | null;
@@ -1069,13 +1076,13 @@ let selectedConnMode: 'wifi' | 'bluetooth' = 'wifi';
 
 function refreshLobbyGuideText(style: 'normal' | 'coop' | 'monitor'): void {
   if (selectedConnMode === 'bluetooth') {
-    hotspotGuideTitle.textContent = '🔵 Cara Mabar Bluetooth (Tanpa Wi-Fi & 0 Kuota):';
+    hotspotGuideTitle.textContent = '🔵 Cara Mabar Bluetooth (Buat Room & Cari Device):';
     hotspotGuideStep1.innerHTML =
-      '1. <b>Cara A (Bluetooth Tethering):</b> Nyalakan <i>Penambatan Bluetooth</i> di HP/PC Host, konco konek Bluetooth lalu buka IP Bluetooth (atau tekan <b>BUAT ROOM</b> di bawah).';
+      '1. Hubungkan HP/PC teman lewat <b>Bluetooth Tethering / PAN</b> (atau 0 Kuota Offline).';
     hotspotGuideStep2.innerHTML =
-      '2. <b>Cara B (Direct P2P 0 Server):</b> Tanpa server pun bisa! Host klik <b>BUAT KODE OFFER</b> di panel biru, kirim ke konco via Bluetooth/chat offline.';
+      '2. Host klik <b>🔵 BUAT ROOM BLUETOOTH</b> di panel biru di bawah.';
     hotspotGuideStep3.innerHTML =
-      '3. Konco tempel Offer ➔ klik <b>BUAT KODE BALASAN</b> ➔ kirim balik ke Host &amp; klik <b>SAMBUNGKAN TEMAN</b>! (Gamepad Bluetooth juga otomatis aktif!)';
+      '3. Teman klik <b>🔍 CARI DEVICE / ROOM</b> lalu langsung tekan <b>GABUNG ➔</b>!';
     return;
   }
   if (style === 'monitor') {
@@ -1122,6 +1129,103 @@ async function refreshBluetoothLanHint(): Promise<void> {
       : `⚠️ Gunakan Browser Chrome/Edge untuk P2P${padSuffix}`;
 }
 
+function detectFriendlyDeviceLabel(): string {
+  if (typeof navigator === 'undefined') return 'Perangkat Lokal';
+  const ua = navigator.userAgent || '';
+  if (/Android/i.test(ua)) return 'Android HP';
+  if (/iPhone|iPad|iOS/i.test(ua)) return 'iPhone / iPad';
+  if (/Windows/i.test(ua)) return 'Windows PC';
+  if (/Mac/i.test(ua)) return 'MacBook / Mac';
+  if (/Linux/i.test(ua)) return 'Linux PC';
+  return 'Perangkat Mabar';
+}
+
+function escapeHtmlSafe(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+const discoveredBtDevices: DiscoveredBtDevice[] = [];
+
+function renderBluetoothDeviceList(): void {
+  if (!btDeviceListEl) return;
+  const pads = localPeer.getConnectedBluetoothGamepads();
+  const merged = [...pads, ...discoveredBtDevices];
+  if (merged.length === 0) {
+    btDeviceListEl.innerHTML = '';
+    return;
+  }
+  btDeviceListEl.innerHTML = merged
+    .map((dev) => {
+      const icon = dev.kind === 'gamepad' ? '🎮' : '🔵';
+      const label = dev.kind === 'gamepad' ? 'GAMEPAD AKTIF' : dev.connected ? 'TERHUBUNG' : 'TERDETEKSI';
+      return `<div class="bt-device-chip">
+        <span>${icon} <b>${escapeHtmlSafe(dev.name)}</b></span>
+        <span class="bt-device-badge">${label}</span>
+      </div>`;
+    })
+    .join('');
+}
+
+async function runBluetoothRadarScan(): Promise<void> {
+  if (btRadarDotEl) btRadarDotEl.classList.add('scanning');
+  if (btRadarStatusEl) btRadarStatusEl.textContent = 'Memindai Room Bluetooth & Perangkat sekitar...';
+
+  const rooms = await localPeer.discoverLocalRooms();
+  renderBluetoothDeviceList();
+
+  if (btRadarDotEl) btRadarDotEl.classList.remove('scanning');
+
+  if (btRoomListEl) {
+    if (rooms.length === 0) {
+      btRoomListEl.innerHTML =
+        '<div class="bt-discovery-empty">Belum ada Room ditemukan di jaringan ini. Pastikan Host sudah menekan <b>BUAT ROOM BLUETOOTH</b> atau buka alamat IP Bluetooth Host.</div>';
+    } else {
+      btRoomListEl.innerHTML = '';
+      for (const rm of rooms) {
+        const card = document.createElement('div');
+        card.className = 'bt-room-card';
+
+        const meta = document.createElement('div');
+        meta.className = 'bt-room-meta';
+        const icon = rm.connType === 'bluetooth' ? '🔵' : '📶';
+        const title = document.createElement('strong');
+        title.textContent = `${icon} ${rm.hostName} • Room [${rm.code}]`;
+        const sub = document.createElement('small');
+        const devSuffix = rm.deviceName ? ` (${rm.deviceName})` : '';
+        sub.textContent = `${rm.playerCount}/${rm.maxPlayers} Pemain${devSuffix}`;
+        meta.appendChild(title);
+        meta.appendChild(sub);
+
+        const joinBtn = document.createElement('button');
+        joinBtn.className = 'secondary-btn mini-btn';
+        joinBtn.textContent = 'GABUNG ➔';
+        joinBtn.addEventListener('click', () => {
+          audio.unlock();
+          triggerAutoFullscreenIfEnabled();
+          if (inputRoomCode) inputRoomCode.value = rm.code;
+          localPeer.joinRoom(rm.code, selectedJoinRole, playerName, selectedPalette, selectedHeroId);
+        });
+
+        card.appendChild(meta);
+        card.appendChild(joinBtn);
+        btRoomListEl.appendChild(card);
+      }
+    }
+  }
+
+  const padCount = localPeer.getConnectedBluetoothGamepads().length;
+  if (btRadarStatusEl) {
+    btRadarStatusEl.textContent =
+      rooms.length > 0
+        ? `✅ Ditemukan ${rooms.length} Room & ${padCount + discoveredBtDevices.length} Perangkat Bluetooth`
+        : `Radar siap (${padCount + discoveredBtDevices.length} perangkat terdeteksi, 0 room aktif)`;
+  }
+}
+
 function setConnectionMode(mode: 'wifi' | 'bluetooth'): void {
   selectedConnMode = mode;
   connModeWifiBtn?.classList.toggle('active', mode === 'wifi');
@@ -1130,6 +1234,7 @@ function setConnectionMode(mode: 'wifi' | 'bluetooth'): void {
   refreshLobbyGuideText(selectedHostRole);
   if (mode === 'bluetooth') {
     void refreshBluetoothLanHint();
+    void runBluetoothRadarScan();
   }
 }
 
@@ -1158,6 +1263,51 @@ connModeWifiBtn?.addEventListener('click', () => {
 connModeBtBtn?.addEventListener('click', () => {
   audio.unlock();
   setConnectionMode('bluetooth');
+});
+
+btnBtCreateRoom?.addEventListener('click', () => {
+  audio.unlock();
+  triggerAutoFullscreenIfEnabled();
+  localPeer.gameMode = 'survival';
+  const code = localPeer.createRoom(
+    selectedHostRole,
+    playerName,
+    selectedPalette,
+    selectedHeroId,
+    'bluetooth',
+    detectFriendlyDeviceLabel()
+  );
+  if (btRadarStatusEl) {
+    btRadarStatusEl.textContent = `📡 Room Bluetooth [${code}] dibuat! Teman tinggal klik Cari Device / Room.`;
+  }
+  window.setTimeout(() => {
+    void runBluetoothRadarScan();
+  }, 450);
+});
+
+btnBtScanAll?.addEventListener('click', () => {
+  audio.unlock();
+  void refreshBluetoothLanHint();
+  void runBluetoothRadarScan();
+});
+
+btnBtScanOs?.addEventListener('click', async () => {
+  audio.unlock();
+  if (btRadarDotEl) btRadarDotEl.classList.add('scanning');
+  if (btRadarStatusEl) btRadarStatusEl.textContent = 'Membuka pemindai perangkat Bluetooth OS...';
+  const res = await localPeer.scanWebBluetoothDevice();
+  if (btRadarDotEl) btRadarDotEl.classList.remove('scanning');
+  if (res.device) {
+    if (!discoveredBtDevices.some((d) => d.id === res.device!.id)) {
+      discoveredBtDevices.push(res.device);
+    }
+    renderBluetoothDeviceList();
+    if (btRadarStatusEl) {
+      btRadarStatusEl.textContent = `✅ Perangkat ditemukan: ${res.device.name}`;
+    }
+  } else if (res.error && btRadarStatusEl) {
+    btRadarStatusEl.textContent = res.error;
+  }
 });
 
 btnBtCreateOffer?.addEventListener('click', async () => {

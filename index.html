@@ -516,7 +516,7 @@
                   </div>
                   <div class="credit-row">
                     <span class="credit-role">VERSI RILIS</span>
-                    <strong>v3.0.0 — Overhaul Mabar Hero Unik, Pasif, Upgrade Senjata &amp; Arena Wave 51+</strong>
+                    <strong>v3.0.1 — Radar Buat Room &amp; Cari Device Bluetooth Mabar + Overhaul v3.0.0</strong>
                   </div>
                 </div>
               </div>
@@ -535,6 +535,17 @@
               </div>
 
               <div class="subpanel-body">
+                <div class="changelog-entry">
+                  <div class="changelog-head">
+                    <span class="version-badge">v3.0.1</span>
+                    <strong>Radar Mabar Bluetooth: Buat Room &amp; Cari Device / Room Sekitar (1-Klik Gabung!)</strong>
+                  </div>
+                  <ul class="changelog-list">
+                    <li><b>Buat Room Bluetooth Langsung:</b> Tab <b>🔵 BLUETOOTH (0 KUOTA)</b> kini punya tombol <b>BUAT ROOM BLUETOOTH</b> dengan nama perangkat otomatis.</li>
+                    <li><b>Radar Cari Device &amp; Room Sekitar:</b> Klik <b>🔍 CARI DEVICE / ROOM</b> untuk langsung memindai Room aktif di jaringan Bluetooth PAN/LAN serta Gamepad Bluetooth, lalu klik <b>GABUNG ➔</b> tanpa repot mengetik kode manual!</li>
+                    <li><b>Scan Perangkat Bluetooth (OS Picker):</b> Tombol <b>📡 SCAN DEVICE BLUETOOTH (OS)</b> memicu pemindai perangkat Bluetooth bawaan browser/HP, sedangkan mode <i>Tukar Kode BT1/BT2</i> tetap tersedia rapi di menu lipat bawahnya.</li>
+                  </ul>
+                </div>
                 <div class="changelog-entry">
                   <div class="changelog-head">
                     <span class="version-badge">v3.0.0</span>
@@ -934,7 +945,7 @@
 
             <div class="title-bottom-credit scenic-footer-credit" id="menu-footer-credit">
               <span>© 2026 Nabil Al-Ma'ruf • Arek Sarungan Slayer</span>
-              <span>v3.0.0</span>
+              <span>v3.0.1</span>
             </div>
           </div>
 
@@ -943,7 +954,7 @@
             <button id="btn-open-heroes" class="dock-icon-btn dock-purple" title="Ensiklopedia 6 Hero &amp; Jurus Ulti">
               <span class="dock-emoji">🥋</span>
             </button>
-            <button id="btn-open-changelog" class="dock-icon-btn dock-red" title="Info Update v3.0.0">
+            <button id="btn-open-changelog" class="dock-icon-btn dock-red" title="Info Update v3.0.1">
               <span class="dock-emoji">📰</span>
             </button>
             <button id="btn-quick-survival" class="dock-icon-btn dock-gold" title="Survival Solo & Rekor Wave">
@@ -1014,29 +1025,54 @@
               </ol>
             </div>
 
-            <!-- Panel Khusus Bluetooth Mabar (Direct P2P / Bluetooth Tethering) -->
+            <!-- Panel Khusus Bluetooth Mabar (Buat Room, Cari Device / Room Radar & Direct P2P) -->
             <div id="bluetooth-p2p-panel" class="bt-p2p-panel hidden">
               <div class="bt-p2p-header">
-                <strong>🔵 MODE MABAR BLUETOOTH (TANPA WI-FI &amp; 0 KUOTA)</strong>
-                <span id="bt-lan-hint" class="bt-lan-hint">Cek jalur Bluetooth PAN / Direct P2P...</span>
+                <strong>🔵 MABAR BLUETOOTH • BUAT ROOM &amp; CARI DEVICE</strong>
+                <span id="bt-lan-hint" class="bt-lan-hint">Cek jalur Bluetooth PAN / Radar...</span>
               </div>
-              <div class="bt-p2p-grid">
-                <div class="bt-p2p-col">
-                  <span class="bt-col-title">👑 HOST BLUETOOTH (Direct P2P)</span>
-                  <button id="btn-bt-create-offer" class="mabar-btn mini-btn">🔵 BUAT KODE OFFER BLUETOOTH</button>
-                  <textarea id="bt-host-offer-out" class="bt-token-box" rows="2" readonly placeholder="Kode Offer (BT1:...) muncul nang kene"></textarea>
-                  <button id="btn-bt-copy-offer" class="ghost-btn mini-btn">📋 SALIN OFFER KE KONCO</button>
-                  <textarea id="bt-host-answer-in" class="bt-token-box" rows="2" placeholder="Tempel Kode Balasan (BT2:...) soko konco"></textarea>
-                  <button id="btn-bt-complete-answer" class="secondary-btn mini-btn">✅ SAMBUNGKAN TEMAN ➔</button>
-                </div>
-                <div class="bt-p2p-col">
-                  <span class="bt-col-title">🤝 KONCO GABUNG VIA BLUETOOTH</span>
-                  <textarea id="bt-client-offer-in" class="bt-token-box" rows="2" placeholder="Tempel Kode Offer (BT1:...) soko Host"></textarea>
-                  <button id="btn-bt-accept-offer" class="secondary-btn mini-btn">🔵 BUAT KODE BALASAN</button>
-                  <textarea id="bt-client-answer-out" class="bt-token-box" rows="2" readonly placeholder="Kode Balasan (BT2:...) muncul nang kene"></textarea>
-                  <button id="btn-bt-copy-answer" class="ghost-btn mini-btn">📋 SALIN BALASAN KE HOST</button>
-                </div>
+
+              <div class="bt-primary-actions">
+                <button id="btn-bt-create-room" class="mabar-btn mini-btn">🔵 BUAT ROOM BLUETOOTH</button>
+                <button id="btn-bt-scan-all" class="secondary-btn mini-btn">🔍 CARI DEVICE / ROOM</button>
               </div>
+
+              <div class="bt-radar-box">
+                <div class="bt-radar-header">
+                  <div class="bt-radar-status-wrap">
+                    <span id="bt-radar-dot" class="bt-radar-dot"></span>
+                    <span id="bt-radar-status">Siap mencari Room Bluetooth / Perangkat di sekitar...</span>
+                  </div>
+                  <button id="btn-bt-scan-os" class="ghost-btn mini-btn" title="Pindai perangkat Bluetooth OS / Web Bluetooth">
+                    📡 SCAN DEVICE BLUETOOTH (OS)
+                  </button>
+                </div>
+                <div id="bt-room-list" class="bt-discovery-list">
+                  <div class="bt-discovery-empty">Belum ada Room ditemukan. Klik <b>CARI DEVICE / ROOM</b> atau <b>BUAT ROOM BLUETOOTH</b>.</div>
+                </div>
+                <div id="bt-device-list" class="bt-discovery-list"></div>
+              </div>
+
+              <details id="bt-offline-p2p-details" class="bt-advanced-details">
+                <summary>⚙️ Mode Offline Tanpa Server (Tukar Kode Manual BT1 / BT2)</summary>
+                <div class="bt-p2p-grid">
+                  <div class="bt-p2p-col">
+                    <span class="bt-col-title">👑 HOST BLUETOOTH (Direct P2P)</span>
+                    <button id="btn-bt-create-offer" class="mabar-btn mini-btn">🔵 BUAT KODE OFFER BLUETOOTH</button>
+                    <textarea id="bt-host-offer-out" class="bt-token-box" rows="2" readonly placeholder="Kode Offer (BT1:...) muncul nang kene"></textarea>
+                    <button id="btn-bt-copy-offer" class="ghost-btn mini-btn">📋 SALIN OFFER KE KONCO</button>
+                    <textarea id="bt-host-answer-in" class="bt-token-box" rows="2" placeholder="Tempel Kode Balasan (BT2:...) soko konco"></textarea>
+                    <button id="btn-bt-complete-answer" class="secondary-btn mini-btn">✅ SAMBUNGKAN TEMAN ➔</button>
+                  </div>
+                  <div class="bt-p2p-col">
+                    <span class="bt-col-title">🤝 KONCO GABUNG VIA BLUETOOTH</span>
+                    <textarea id="bt-client-offer-in" class="bt-token-box" rows="2" placeholder="Tempel Kode Offer (BT1:...) soko Host"></textarea>
+                    <button id="btn-bt-accept-offer" class="secondary-btn mini-btn">🔵 BUAT KODE BALASAN</button>
+                    <textarea id="bt-client-answer-out" class="bt-token-box" rows="2" readonly placeholder="Kode Balasan (BT2:...) muncul nang kene"></textarea>
+                    <button id="btn-bt-copy-answer" class="ghost-btn mini-btn">📋 SALIN BALASAN KE HOST</button>
+                  </div>
+                </div>
+              </details>
             </div>
 
             <!-- Profile Bar (Nama Arek) -->

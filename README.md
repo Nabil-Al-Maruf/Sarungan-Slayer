@@ -4,7 +4,7 @@
 > *Zero Install • HTML5 Canvas 2D Engine (60 FPS) • Cross-Platform (Mobile, PC, Tablet, Smart TV) • Local Node.js + Socket.IO LAN Server, Bluetooth & PeerJS P2P.*
 
 [![GitHub Pages](https://img.shields.io/badge/PLAY%20ONLINE-GitHub%20Pages-24292e?style=for-the-badge&logo=github)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
-[![Version](https://img.shields.io/badge/version-3.0.0%20Unique%20Heroes%2C%20Passives%20%26%20Wave%2051%2B%20Arena-orange?style=for-the-badge)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
+[![Version](https://img.shields.io/badge/version-3.0.1%20Bluetooth%20Radar%20%26%20Unique%20Heroes-orange?style=for-the-badge)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
 [![Tech Stack](https://img.shields.io/badge/tech-Node.js%20%7C%20Socket.IO%20%7C%20TypeScript%20%7C%20Canvas2D-blue?style=for-the-badge)](https://github.com/Nabil-Al-Maruf/Sarungan-Slayer)
 
 ---
@@ -69,7 +69,7 @@ Setiap mode memiliki **BGM (musik latar) tersendiri**: **Menu Utama** (`menu_the
 1. **Mode 1 — Keroyokan Layar Dewe (Layar Masing-Masing):** Setiap HP/Laptop melihat arena penuh 60 FPS tersinkronisasi penuh (map, zombie, slash elemen, peti/Kendi Emas, hazard, hingga cut-in Resonansi Gabungan).
 2. **Mode 2 — 1 Monitor (Laptop/TV) + HP Jadi Stick Controller:** 1 layar besar jadi Monitor utama, HP teman jadi Gamepad konsol 360° lengkap dengan tombol Warung, Elemen, dan Haptic Rumble.
 3. **Bebas Campur Stick & Layar Sendiri (Live Switch):** Dalam 1 room Mabar yang sama, sebagian teman boleh pakai **🎮 Stick Gamepad** dan sebagian lagi pakai **📱 Layar Dewe** sekaligus — bahkan bisa pindah peran kapan saja lewat Lobi atau menu **Pause**!
-4. **Mode Mabar Bluetooth (0 Kuota, Tanpa Wi-Fi):** Pilih tab **🔵 BLUETOOTH (0 KUOTA)** di lobi untuk main lewat **Bluetooth Tethering / PAN**, **Direct Offline P2P** (tukar kode `BT1`/`BT2`), atau **Bluetooth Controller / Gamepad**!
+4. **Mode Mabar Bluetooth (Buat Room & Radar Cari Device/Room):** Pilih tab **🔵 BLUETOOTH (0 KUOTA)** di lobi untuk langsung klik **BUAT ROOM BLUETOOTH** dan **🔍 CARI DEVICE / ROOM** (*auto-discovery* Room & Gamepad Bluetooth dengan **1-klik GABUNG**!), pemindai **📡 Scan Device Bluetooth (OS)**, atau mode tukar kode `BT1`/`BT2` (*Offline Direct P2P*)!
 
 ---
 
@@ -113,6 +113,7 @@ Buka `http://localhost:3000` di Laptop, dan buka alamat IP LAN (misal `http://19
 
 ## 📝 Riwayat Versi Terbaru
 
+- **v3.0.1:** **Radar Mabar Bluetooth (Buat Room & Cari Device / Room Sekitar):** Memperbarui panel **🔵 BLUETOOTH (0 KUOTA)** dengan tombol langsung **BUAT ROOM BLUETOOTH**, pemindai **🔍 CARI DEVICE / ROOM** via endpoint `/api/rooms` + deteksi Gamepad Bluetooth dan **1-klik GABUNG** ke room Host tanpa ketik kode manual, tombol **📡 SCAN DEVICE BLUETOOTH (OS)**, serta menu lipat untuk mode tukar kode `BT1`/`BT2`.
 - **v3.0.0:** **Overhaul Besar Survival & Mabar Co-op:** Menghapus mode Smash Brawl sepenuhnya untuk fokus pada Story & Survival 100 Wave; mewajibkan **Hero Unik tidak boleh kembar di Mabar**; menambahkan **6 Ability Pasif Unik** untuk setiap Pendekar; menambahkan **Upgrade Basic Attack, Pecut, & Ulti (Lv.0–5)** di Warung Warkop; **Scaling Kesulitan Dinamis 1–5 Pemain** & keseimbangan harga/koin; **Modifikasi Turret Lv.1–4** (*Twin Bolts*, *Meriam Karbit AoE*, *Tesla-Gatling Listrik*); peningkatan **Wave 31+ 4-Arah** + **Wave 51+ Perluasan Arena 1360px** dengan kamera dinamis & Double Boss; pemangkasan animasi partikel berlebihan, serta perbaikan UX menu ber-langkah yang ramah pengguna.
 - **v2.4.0:** **Overhaul Animasi Ulti Bareng (Resonansi Gabungan)** dengan *slam micro-shake*, panel elastis berantai, inti cakra Resonansi + konduit energi, tebasan kilau silang kembar, serta efek arena finisher lebih megah (*forked lightning*, kristal es + berlian salju, kepala naga berkemilau, pita sutra bercahaya, & pecahan kaca dimensi); plus **Bebas Campur Stick & Layar Sendiri dalam 1 Room Mabar** (sinkronisasi peran `set_role` langsung di Lobi & menu Pause, slot penuh `p1..p6` untuk Host Monitor, serta auto-enter & layar hasil untuk Stick Controller).
 - **v2.3.1:** Mengunci render game **maksimal 60 FPS** (`MAX_FPS = 60` + `shouldRenderFrame`) agar stabil dan hemat baterai di layar 90Hz/120Hz/144Hz serta tampilan label `BT` saat memakai Bluetooth Direct P2P.

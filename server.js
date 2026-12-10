@@ -35,6 +35,27 @@ app.get('/api/lan-info', (_req, res) => {
   res.json({ wifiIps, bluetoothIps, port: PORT });
 });
 
+app.get('/api/rooms', (_req, res) => {
+  const list = Array.from(rooms.values())
+    .map((room) => {
+      const fighters = Array.from(room.players.values()).filter((p) => p.role !== 'monitor');
+      return {
+        code: room.code,
+        hostName: room.hostName || 'Cak Host',
+        deviceName: room.deviceName || '',
+        connType: room.connType || 'wifi',
+        hostRole: room.hostRole || 'coop',
+        playerCount: fighters.length,
+        maxPlayers: 5,
+      };
+    })
+    .sort((a, b) => {
+      if (a.connType !== b.connType) return a.connType === 'bluetooth' ? -1 : 1;
+      return b.playerCount - a.playerCount;
+    });
+  res.json({ rooms: list });
+});
+
 // Serve static frontend assets
 if (fs.existsSync(distDir)) {
   app.use(express.static(distDir));
@@ -104,7 +125,8 @@ io.on('connection', (socket) => {
       playerName = 'Cak Host',
       paletteIndex = 0,
       heroId = 'bima',
-      mode = 'survival',
+      connType = 'wifi',
+      deviceName = '',
     } = data || {};
 
     let roomCode = (preferredCode || '').trim().toUpperCase().slice(0, 4);
@@ -120,6 +142,9 @@ io.on('connection', (socket) => {
       code: roomCode,
       hostSocketId: socket.id,
       hostRole: role,
+      hostName: role === 'monitor' ? 'LAYAR MONITOR' : playerName,
+      deviceName: String(deviceName || '').trim().slice(0, 28),
+      connType: connType === 'bluetooth' ? 'bluetooth' : 'wifi',
       mode: 'survival',
       players: new Map(),
     };

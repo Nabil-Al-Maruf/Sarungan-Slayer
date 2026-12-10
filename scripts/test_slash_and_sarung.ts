@@ -1243,6 +1243,23 @@ console.log('\n=== TEST 24: v3.0.0 Major Overhaul (Unique Heroes, Passives, Upgr
   } as unknown as CanvasRenderingContext2D;
   renderGame(expMockCtx, stExp, 'p1', false);
   assert(true, 'renderGame completes cleanly on expanded 1360px Wave 51+ arena');
+
+  // 24G: v3.0.1 Bluetooth Room Creation & Device/Room Radar Discovery
+  assert(serverJs.includes("app.get('/api/rooms'") && serverJs.includes('connType'), 'server.js exposes /api/rooms endpoint with connType metadata');
+  assert(
+    peerTs.includes('discoverLocalRooms(') &&
+      peerTs.includes('scanWebBluetoothDevice(') &&
+      peerTs.includes('getConnectedBluetoothGamepads('),
+    'localPeer.ts exposes Bluetooth room & OS/Gamepad device discovery helpers'
+  );
+  assert(
+    htmlContent.includes('id="btn-bt-create-room"') &&
+      htmlContent.includes('id="btn-bt-scan-all"') &&
+      htmlContent.includes('id="btn-bt-scan-os"') &&
+      htmlContent.includes('id="bt-room-list"') &&
+      htmlContent.includes('id="bt-device-list"'),
+    'HTML exposes Buat Room Bluetooth, Cari Device / Room radar list & Scan Device OS controls'
+  );
 }
 
 console.log('\n=============================================');

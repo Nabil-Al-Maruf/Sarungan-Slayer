@@ -33,6 +33,23 @@ export interface LocalPeerCallbacks {
 
 const PEER_PREFIX = 'arek-mabar-v2-';
 
+export interface DiscoveredRoom {
+  code: string;
+  hostName: string;
+  deviceName: string;
+  connType: 'bluetooth' | 'wifi';
+  hostRole: MabarRole;
+  playerCount: number;
+  maxPlayers: number;
+}
+
+export interface DiscoveredBtDevice {
+  id: string;
+  name: string;
+  connected: boolean;
+  kind: 'ble' | 'gamepad';
+}
+
 export interface BluetoothSignalPayload {
   kind: 'offer' | 'answer';
   room: string;
@@ -149,7 +166,9 @@ export class LocalPeerManager {
     role: 'coop' | 'monitor',
     playerName: string,
     paletteIndex: number,
-    heroId: HeroId = 'bima'
+    heroId: HeroId = 'bima',
+    connType: 'wifi' | 'bluetooth' = 'wifi',
+    deviceName = ''
   ): string {
     this.disconnect();
     this.isHost = true;
@@ -158,20 +177,101 @@ export class LocalPeerManager {
     this.localPlayerId = role === 'monitor' ? 'monitor' : 'p1';
     this.roomCode = generateRoomCode();
 
-    this.callbacks.onStatus(`Membuat room local [${this.roomCode}]...`);
+    this.callbacks.onStatus(
+      connType === 'bluetooth'
+        ? `Membuat room Bluetooth [${this.roomCode}]...`
+        : `Membuat room local [${this.roomCode}]...`
+    );
 
     // Detect if we can connect to local Node.js + Socket.IO server (Wi-Fi LAN or Bluetooth PAN)
     const isHttp = window.location.protocol.startsWith('http');
     const isLocalServer = isLocalLanHost();
 
     if (isHttp && isLocalServer) {
-      this.initSocketIoHost(role, playerName, paletteIndex, heroId);
+      this.initSocketIoHost(role, playerName, paletteIndex, heroId, connType, deviceName);
     } else {
       // Fallback or direct PeerJS
       this.initPeerHost(role, playerName, paletteIndex, heroId);
     }
 
     return this.roomCode;
+  }
+
+  public async discoverLocalRooms(): Promise<DiscoveredRoom[]> {
+    if (typeof fetch === 'undefined' || !window.location.protocol.startsWith('http')) {
+      return [];
+    }
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? window.setTimeout(() => ctrl.abort(), 2500) : null;
+    try {
+      const res = await fetch('/api/rooms', { signal: ctrl?.signal });
+      if (!res.ok) return [];
+      const data = (await res.json()) as { rooms?: DiscoveredRoom[] };
+      return Array.isArray(data.rooms) ? data.rooms : [];
+    } catch {
+      return [];
+    } finally {
+      if (timer !== null) window.clearTimeout(timer);
+    }
+  }
+
+  public getConnectedBluetoothGamepads(): DiscoveredBtDevice[] {
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+      return [];
+    }
+    const pads: DiscoveredBtDevice[] = [];
+    const list = navigator.getGamepads();
+    for (let i = 0; i < list.length; i++) {
+      const g = list[i];
+      if (!g || !g.connected) continue;
+      pads.push({
+        id: `pad-${g.index}`,
+        name: g.id ? g.id.slice(0, 38) : `Gamepad #${g.index + 1}`,
+        connected: true,
+        kind: 'gamepad',
+      });
+    }
+    return pads;
+  }
+
+  public async scanWebBluetoothDevice(): Promise<{ device?: DiscoveredBtDevice; error?: string }> {
+    const btApi =
+      typeof navigator !== 'undefined'
+        ? (navigator as unknown as {
+            bluetooth?: {
+              requestDevice: (opts: { acceptAllDevices: boolean }) => Promise<{
+                id?: string;
+                name?: string;
+                gatt?: { connected?: boolean };
+              }>;
+            };
+          }).bluetooth
+        : undefined;
+
+    if (!btApi || typeof btApi.requestDevice !== 'function') {
+      return {
+        error:
+          'Scan Device OS hanya tersedia di Chrome/Edge via HTTPS atau localhost. Gunakan Cari Room di jaringan Bluetooth PAN!',
+      };
+    }
+
+    try {
+      const dev = await btApi.requestDevice({ acceptAllDevices: true });
+      return {
+        device: {
+          id: dev.id || `ble-${Date.now()}`,
+          name: dev.name || 'Perangkat Bluetooth Sekitar',
+          connected: !!dev.gatt?.connected,
+          kind: 'ble',
+        },
+      };
+    } catch (err) {
+      const e = err as { name?: string; message?: string };
+      if (e?.name === 'NotFoundError' || e?.name === 'AbortError') {
+        return { error: 'Pencarian perangkat Bluetooth dibatalkan.' };
+      }
+      return { error: e?.message || 'Gagal memindai perangkat Bluetooth.' };
+    }
   }
 
   /**
@@ -215,7 +315,9 @@ export class LocalPeerManager {
     role: 'coop' | 'monitor',
     playerName: string,
     paletteIndex: number,
-    heroId: HeroId
+    heroId: HeroId,
+    connType: 'wifi' | 'bluetooth' = 'wifi',
+    deviceName = ''
   ): void {
     try {
       this.socket = io(window.location.origin, {
@@ -240,6 +342,8 @@ export class LocalPeerManager {
           paletteIndex,
           heroId,
           mode: this.gameMode,
+          connType,
+          deviceName,
         });
 
         this.startSocketPingLoop();
