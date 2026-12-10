@@ -33,6 +33,63 @@ export interface LocalPeerCallbacks {
 
 const PEER_PREFIX = 'arek-mabar-v2-';
 
+export interface BluetoothSignalPayload {
+  kind: 'offer' | 'answer';
+  room: string;
+  sdp: string;
+}
+
+export function encodeBluetoothSignal(payload: BluetoothSignalPayload): string {
+  const prefix = payload.kind === 'offer' ? 'BT1:' : 'BT2:';
+  const json = JSON.stringify({ r: payload.room, s: payload.sdp });
+  const bytes = new TextEncoder().encode(json);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  const b64 = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return prefix + b64;
+}
+
+export function decodeBluetoothSignal(token: string): BluetoothSignalPayload | null {
+  try {
+    const trimmed = token.trim();
+    const isOffer = trimmed.startsWith('BT1:');
+    const isAnswer = trimmed.startsWith('BT2:');
+    if (!isOffer && !isAnswer) return null;
+    const raw = trimmed.slice(4).replace(/-/g, '+').replace(/_/g, '/');
+    const padded = raw + '==='.slice((raw.length + 3) % 4);
+    const bin = atob(padded);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as { r?: string; s?: string };
+    if (!parsed || typeof parsed.s !== 'string' || parsed.s.length < 10) return null;
+    return {
+      kind: isOffer ? 'offer' : 'answer',
+      room: typeof parsed.r === 'string' && parsed.r ? parsed.r : 'BT00',
+      sdp: parsed.s,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function isLocalLanHost(): boolean {
+  const host = window.location.hostname;
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    window.location.port === '3000' ||
+    /^192\.168\./.test(host) ||
+    /^10\./.test(host) ||
+    /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host) ||
+    /^169\.254\./.test(host) ||
+    /\.local$/i.test(host)
+  );
+}
+
 function generateRoomCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let res = '';
@@ -51,7 +108,12 @@ export class LocalPeerManager {
   private connections = new Map<string, DataConnection>();
   private hostConnection: DataConnection | null = null;
 
-  public transport: 'socket.io' | 'peerjs' | 'none' = 'none';
+  // Offline / Bluetooth PAN Direct WebRTC DataChannel Transport (0 Internet Quota)
+  private rtcPeers = new Map<string, { pc: RTCPeerConnection; dc: RTCDataChannel | null; playerId?: string }>();
+  private pendingRtcOfferId: string | null = null;
+  private hostRtc: { pc: RTCPeerConnection; dc: RTCDataChannel | null } | null = null;
+
+  public transport: 'socket.io' | 'peerjs' | 'offline-rtc' | 'none' = 'none';
   public isHost = false;
   public roomCode = '';
   public localPlayerId = 'p1';
@@ -98,15 +160,9 @@ export class LocalPeerManager {
 
     this.callbacks.onStatus(`Membuat room local [${this.roomCode}]...`);
 
-    // Detect if we can connect to local Node.js + Socket.IO server
+    // Detect if we can connect to local Node.js + Socket.IO server (Wi-Fi LAN or Bluetooth PAN)
     const isHttp = window.location.protocol.startsWith('http');
-    const isLocalServer =
-      window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1' ||
-      window.location.port === '3000' ||
-      /^192\.168\./.test(window.location.hostname) ||
-      /^10\./.test(window.location.hostname) ||
-      /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(window.location.hostname);
+    const isLocalServer = isLocalLanHost();
 
     if (isHttp && isLocalServer) {
       this.initSocketIoHost(role, playerName, paletteIndex, heroId);
@@ -139,16 +195,10 @@ export class LocalPeerManager {
     this.roomCode = cleanedCode;
     this.localRole = role;
     this.selectedHeroId = heroId;
-    this.callbacks.onStatus(`Menghubungkan ke room [${this.roomCode}] via Wi-Fi/Hotspot...`);
+    this.callbacks.onStatus(`Menghubungkan ke room [${this.roomCode}] via Wi-Fi/Hotspot/Bluetooth PAN...`);
 
     const isHttp = window.location.protocol.startsWith('http');
-    const isLocalServer =
-      window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1' ||
-      window.location.port === '3000' ||
-      /^192\.168\./.test(window.location.hostname) ||
-      /^10\./.test(window.location.hostname) ||
-      /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(window.location.hostname);
+    const isLocalServer = isLocalLanHost();
 
     if (isHttp && isLocalServer) {
       this.initSocketIoClient(cleanedCode, role, playerName, paletteIndex, heroId);
@@ -455,6 +505,292 @@ export class LocalPeerManager {
     });
   }
 
+  // =========================================================================
+  // BLUETOOTH PAN / OFFLINE DIRECT P2P WEBRTC TRANSPORT (0 INTERNET QUOTA)
+  // =========================================================================
+
+  private waitIceGathering(pc: RTCPeerConnection, timeoutMs = 1600): Promise<void> {
+    if (pc.iceGatheringState === 'complete') return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        pc.removeEventListener('icegatheringstatechange', onState);
+        resolve();
+      };
+      const onState = () => {
+        if (pc.iceGatheringState === 'complete') done();
+      };
+      const timer = window.setTimeout(done, timeoutMs);
+      pc.addEventListener('icegatheringstatechange', onState);
+    });
+  }
+
+  public async createBluetoothHostOffer(
+    role: 'coop' | 'monitor',
+    playerName: string,
+    paletteIndex: number,
+    heroId: HeroId = 'bima'
+  ): Promise<string> {
+    if (typeof RTCPeerConnection === 'undefined') {
+      throw new Error('Browser tidak mendukung WebRTC Direct P2P.');
+    }
+    if (!this.isHost || this.transport !== 'offline-rtc') {
+      this.disconnect();
+      this.isHost = true;
+      this.transport = 'offline-rtc';
+      this.localRole = role;
+      this.selectedHeroId = heroId;
+      this.localPlayerId = role === 'monitor' ? 'monitor' : 'p1';
+      this.roomCode = generateRoomCode();
+      this.connected = true;
+      this.lobbyPlayers = [
+        {
+          id: this.localPlayerId,
+          name: playerName || 'Cak Host',
+          paletteIndex,
+          heroId,
+          role,
+          isHost: true,
+          pingMs: 0,
+        },
+      ];
+      this.callbacks.onStatus(`Room Bluetooth P2P [${this.roomCode}] siap! Kirim kode Offer ke teman.`);
+      this.callbacks.onLobbyUpdate(this.roomCode, this.lobbyPlayers, this.localPlayerId, true, this.gameMode);
+    }
+
+    // Close unconsumed pending offer if regenerating
+    if (this.pendingRtcOfferId) {
+      const stale = this.rtcPeers.get(this.pendingRtcOfferId);
+      if (stale && !stale.playerId) {
+        try {
+          stale.dc?.close();
+          stale.pc.close();
+        } catch {}
+        this.rtcPeers.delete(this.pendingRtcOfferId);
+      }
+      this.pendingRtcOfferId = null;
+    }
+
+    const peerKey = `bt-${Date.now()}-${Math.floor(Math.random() * 999)}`;
+    const pc = new RTCPeerConnection({ iceServers: [] });
+    const dc = pc.createDataChannel('arek-bt', { ordered: true });
+    const entry: { pc: RTCPeerConnection; dc: RTCDataChannel | null; playerId?: string } = { pc, dc };
+    this.rtcPeers.set(peerKey, entry);
+    this.pendingRtcOfferId = peerKey;
+
+    this.attachHostRtcChannel(peerKey, entry, dc);
+
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await this.waitIceGathering(pc, 1600);
+    const sdp = pc.localDescription?.sdp || offer.sdp || '';
+    return encodeBluetoothSignal({ kind: 'offer', room: this.roomCode, sdp });
+  }
+
+  public async completeBluetoothAnswer(answerToken: string): Promise<void> {
+    const decoded = decodeBluetoothSignal(answerToken);
+    if (!decoded || decoded.kind !== 'answer') {
+      throw new Error('Kode Balasan Bluetooth (BT2:...) tidak valid!');
+    }
+    const targetKey = this.pendingRtcOfferId;
+    if (!targetKey) {
+      throw new Error('Buat Kode Bluetooth Offer dulu sebelum memasukkan balasan.');
+    }
+    const entry = this.rtcPeers.get(targetKey);
+    if (!entry) {
+      throw new Error('Sesi Offer sudah kedaluwarsa, silakan buat Offer baru.');
+    }
+    await entry.pc.setRemoteDescription({ type: 'answer', sdp: decoded.sdp });
+    this.pendingRtcOfferId = null;
+    this.callbacks.onStatus('Handshake Bluetooth selesai! Menunggu channel terbuka...');
+  }
+
+  public async acceptBluetoothOffer(
+    offerToken: string,
+    role: 'coop' | 'stick',
+    playerName: string,
+    paletteIndex: number,
+    heroId: HeroId = 'bima'
+  ): Promise<string> {
+    if (typeof RTCPeerConnection === 'undefined') {
+      throw new Error('Browser tidak mendukung WebRTC Direct P2P.');
+    }
+    const decoded = decodeBluetoothSignal(offerToken);
+    if (!decoded || decoded.kind !== 'offer') {
+      throw new Error('Kode Offer Bluetooth (BT1:...) tidak valid!');
+    }
+
+    this.disconnect();
+    this.isHost = false;
+    this.transport = 'offline-rtc';
+    this.roomCode = decoded.room;
+    this.localRole = role;
+    this.selectedHeroId = heroId;
+
+    const pc = new RTCPeerConnection({ iceServers: [] });
+    this.hostRtc = { pc, dc: null };
+
+    pc.ondatachannel = (ev) => {
+      const dc = ev.channel;
+      if (!this.hostRtc) return;
+      this.hostRtc.dc = dc;
+      dc.onopen = () => {
+        this.connected = true;
+        this.callbacks.onStatus(`Tersambung via Bluetooth P2P ke [${this.roomCode}]!`);
+        this.sendToHost({
+          t: 'join',
+          name: playerName,
+          pal: paletteIndex,
+          role,
+          heroId,
+        });
+        this.startPeerPingLoop();
+      };
+      dc.onmessage = (msgEv) => {
+        try {
+          const msg = JSON.parse(String(msgEv.data)) as NetMessage;
+          this.handlePeerMessageFromHost(msg);
+        } catch {}
+      };
+      dc.onclose = () => {
+        this.disconnect();
+        this.callbacks.onDisconnect('Koneksi Bluetooth P2P terputus dari Host.');
+      };
+    };
+
+    await pc.setRemoteDescription({ type: 'offer', sdp: decoded.sdp });
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    await this.waitIceGathering(pc, 1600);
+    const sdp = pc.localDescription?.sdp || answer.sdp || '';
+    this.callbacks.onStatus('Kode Balasan siap! Kirim ke Host agar channel terbuka.');
+    return encodeBluetoothSignal({ kind: 'answer', room: this.roomCode, sdp });
+  }
+
+  private attachHostRtcChannel(
+    peerKey: string,
+    entry: { pc: RTCPeerConnection; dc: RTCDataChannel | null; playerId?: string },
+    dc: RTCDataChannel
+  ): void {
+    const sendReply = (msg: NetMessage) => {
+      if (dc.readyState === 'open') {
+        try {
+          dc.send(JSON.stringify(msg));
+        } catch {}
+      }
+    };
+    dc.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(String(ev.data)) as NetMessage;
+        this.handleHostInboundMessage(
+          msg,
+          () => entry.playerId,
+          (newId) => {
+            entry.playerId = newId;
+          },
+          sendReply
+        );
+      } catch {}
+    };
+    dc.onclose = () => {
+      const pId = entry.playerId;
+      this.rtcPeers.delete(peerKey);
+      if (pId) {
+        this.lobbyPlayers = this.lobbyPlayers.filter((p) => p.id !== pId);
+        this.clientInputs.delete(pId);
+        this.broadcastLobbyUpdate();
+      }
+    };
+  }
+
+  private handleHostInboundMessage(
+    msg: NetMessage,
+    getPlayerId: () => string | undefined,
+    setPlayerId: (id: string) => void,
+    sendReply: (msg: NetMessage) => void
+  ): void {
+    if (msg.t === 'join') {
+      const usedIds = new Set(this.lobbyPlayers.map((p) => p.id));
+      let nextId = 'p2';
+      for (let i = 2; i <= 6; i++) {
+        const candidate = `p${i}`;
+        if (!usedIds.has(candidate)) {
+          nextId = candidate;
+          break;
+        }
+      }
+
+      const newPlayer: LobbyPlayerInfo = {
+        id: nextId,
+        name: msg.name || `Arek ${nextId.toUpperCase()}`,
+        paletteIndex: msg.pal,
+        heroId: msg.heroId || 'bima',
+        role: msg.role,
+        isHost: false,
+        pingMs: 0,
+      };
+
+      this.lobbyPlayers.push(newPlayer);
+      setPlayerId(nextId);
+
+      sendReply({
+        t: 'welcome',
+        playerId: nextId,
+        isHost: false,
+        hostRole: this.localRole,
+      });
+
+      this.broadcastLobbyUpdate();
+    } else if (msg.t === 'input') {
+      const playerId = getPlayerId();
+      if (playerId) {
+        this.mergeClientInput(playerId, msg.seq ?? 0, msg.input);
+      }
+    } else if (msg.t === 'pick_hero') {
+      const playerId = getPlayerId();
+      const pl = this.lobbyPlayers.find((p) => p.id === playerId);
+      if (pl) {
+        pl.heroId = msg.heroId;
+        this.broadcastLobbyUpdate();
+      }
+    } else if (msg.t === 'set_mode') {
+      this.gameMode = msg.mode;
+      this.broadcastLobbyUpdate();
+    } else if (msg.t === 'ping') {
+      sendReply({ t: 'pong', timestamp: msg.timestamp });
+    } else if (msg.t === 'pick_skill') {
+      const playerId = getPlayerId();
+      if (playerId && msg.choice) {
+        this.callbacks.onClientPickSkill?.(playerId, msg.kind, msg.choice);
+      }
+    } else if (msg.t === 'buy_item') {
+      const playerId = getPlayerId();
+      if (playerId) {
+        this.callbacks.onClientBuyItem?.(playerId, msg.itemId);
+      }
+    } else if (msg.t === 'skip_intermission') {
+      const playerId = getPlayerId();
+      if (playerId) {
+        this.callbacks.onClientSkipIntermission?.(playerId);
+      }
+    }
+  }
+
+  private sendToHost(msg: NetMessage): void {
+    if (this.transport === 'offline-rtc') {
+      const dc = this.hostRtc?.dc;
+      if (dc && dc.readyState === 'open') {
+        try {
+          dc.send(JSON.stringify(msg));
+        } catch {}
+      }
+      return;
+    }
+    if (this.hostConnection && this.hostConnection.open) {
+      this.hostConnection.send(msg);
+    }
+  }
+
   private handleIncomingPeerClient(conn: DataConnection): void {
     // Register immediately so snapshots are NEVER missed even if 'open' already fired or 'data' arrives first!
     this.connections.set(conn.peer, conn);
@@ -467,72 +803,16 @@ export class LocalPeerManager {
       if (!this.connections.has(conn.peer)) {
         this.connections.set(conn.peer, conn);
       }
-      const msg = data as NetMessage;
-      if (msg.t === 'join') {
-        const usedIds = new Set(this.lobbyPlayers.map((p) => p.id));
-        let nextId = 'p2';
-        for (let i = 2; i <= 6; i++) {
-          const candidate = `p${i}`;
-          if (!usedIds.has(candidate)) {
-            nextId = candidate;
-            break;
-          }
+      this.handleHostInboundMessage(
+        data as NetMessage,
+        () => (conn as any)._playerId,
+        (id) => {
+          (conn as any)._playerId = id;
+        },
+        (reply) => {
+          if (conn.open) conn.send(reply);
         }
-
-        const newPlayer: LobbyPlayerInfo = {
-          id: nextId,
-          name: msg.name || `Arek ${nextId.toUpperCase()}`,
-          paletteIndex: msg.pal,
-          heroId: msg.heroId || 'bima',
-          role: msg.role,
-          isHost: false,
-          pingMs: 0,
-        };
-
-        this.lobbyPlayers.push(newPlayer);
-        (conn as any)._playerId = nextId;
-
-        conn.send({
-          t: 'welcome',
-          playerId: nextId,
-          isHost: false,
-          hostRole: this.localRole,
-        } as NetMessage);
-
-        this.broadcastLobbyUpdate();
-      } else if (msg.t === 'input') {
-        const playerId = (conn as any)._playerId;
-        if (playerId) {
-          this.mergeClientInput(playerId, msg.seq ?? 0, msg.input);
-        }
-      } else if (msg.t === 'pick_hero') {
-        const playerId = (conn as any)._playerId;
-        const pl = this.lobbyPlayers.find((p) => p.id === playerId);
-        if (pl) {
-          pl.heroId = msg.heroId;
-          this.broadcastLobbyUpdate();
-        }
-      } else if (msg.t === 'set_mode') {
-        this.gameMode = msg.mode;
-        this.broadcastLobbyUpdate();
-      } else if (msg.t === 'ping') {
-        conn.send({ t: 'pong', timestamp: msg.timestamp } as NetMessage);
-      } else if (msg.t === 'pick_skill') {
-        const playerId = (conn as any)._playerId;
-        if (playerId && msg.choice) {
-          this.callbacks.onClientPickSkill?.(playerId, msg.kind, msg.choice);
-        }
-      } else if (msg.t === 'buy_item') {
-        const playerId = (conn as any)._playerId;
-        if (playerId) {
-          this.callbacks.onClientBuyItem?.(playerId, msg.itemId);
-        }
-      } else if (msg.t === 'skip_intermission') {
-        const playerId = (conn as any)._playerId;
-        if (playerId) {
-          this.callbacks.onClientSkipIntermission?.(playerId);
-        }
-      }
+      );
     });
 
     conn.on('close', () => {
@@ -628,8 +908,8 @@ export class LocalPeerManager {
     } else {
       if (this.isHost) {
         this.broadcastLobbyUpdate();
-      } else if (this.hostConnection) {
-        this.hostConnection.send({ t: 'pick_hero', heroId } as NetMessage);
+      } else {
+        this.sendToHost({ t: 'pick_hero', heroId });
       }
     }
   }
@@ -641,8 +921,8 @@ export class LocalPeerManager {
     } else {
       if (this.isHost) {
         this.broadcastLobbyUpdate();
-      } else if (this.hostConnection) {
-        this.hostConnection.send({ t: 'set_mode', mode } as NetMessage);
+      } else {
+        this.sendToHost({ t: 'set_mode', mode });
       }
     }
   }
@@ -800,24 +1080,24 @@ export class LocalPeerManager {
 
     if (this.transport === 'socket.io' && this.socket) {
       this.socket.emit('input', { seq: this.seqCounter, input });
-    } else if (this.hostConnection && this.hostConnection.open) {
-      this.hostConnection.send({
+    } else {
+      this.sendToHost({
         t: 'input',
         seq: this.seqCounter,
         input,
-      } as NetMessage);
+      });
     }
   }
 
   public sendPickSkill(kind: 'buff' | 'ult', choice: string): void {
     if (this.transport === 'socket.io' && this.socket) {
       this.socket.emit('pick_skill', { kind, choice });
-    } else if (this.hostConnection) {
-      this.hostConnection.send({
+    } else {
+      this.sendToHost({
         t: 'pick_skill',
         kind,
         choice,
-      } as NetMessage);
+      });
     }
   }
 
@@ -825,8 +1105,8 @@ export class LocalPeerManager {
     if (!this.connected || this.isHost) return;
     if (this.transport === 'socket.io' && this.socket) {
       this.socket.emit('buy_item', { itemId });
-    } else if (this.hostConnection && this.hostConnection.open) {
-      this.hostConnection.send({ t: 'buy_item', itemId } as NetMessage);
+    } else {
+      this.sendToHost({ t: 'buy_item', itemId });
     }
   }
 
@@ -834,8 +1114,8 @@ export class LocalPeerManager {
     if (!this.connected || this.isHost) return;
     if (this.transport === 'socket.io' && this.socket) {
       this.socket.emit('skip_intermission');
-    } else if (this.hostConnection && this.hostConnection.open) {
-      this.hostConnection.send({ t: 'skip_intermission' } as NetMessage);
+    } else {
+      this.sendToHost({ t: 'skip_intermission' });
     }
   }
 
@@ -843,6 +1123,15 @@ export class LocalPeerManager {
     if (!this.isHost) return;
     if (this.transport === 'socket.io' && this.socket) {
       this.socket.emit('shop_result', { playerId, ok, message });
+    } else if (this.transport === 'offline-rtc') {
+      for (const [_, entry] of this.rtcPeers) {
+        if (entry.playerId === playerId && entry.dc && entry.dc.readyState === 'open') {
+          try {
+            entry.dc.send(JSON.stringify({ t: 'shop_result', ok, message } as NetMessage));
+          } catch {}
+          break;
+        }
+      }
     } else {
       for (const [_, conn] of this.connections) {
         if ((conn as any)._playerId === playerId && conn.open) {
@@ -898,6 +1187,25 @@ export class LocalPeerManager {
           }
         }
       }
+    } else if (this.transport === 'offline-rtc') {
+      for (const [_, entry] of this.rtcPeers) {
+        const dc = entry.dc;
+        if (!dc || dc.readyState !== 'open') continue;
+        if (dc.bufferedAmount > 65536) continue;
+        const pId = entry.playerId;
+        const targetPl = this.lobbyPlayers.find((p) => p.id === pId);
+        try {
+          if (targetPl && targetPl.role === 'stick') {
+            const pState = snap.players.find((p) => p.id === pId);
+            if (pState) {
+              const stickSnap = this.buildStickSnapshot(snap, pState);
+              dc.send(JSON.stringify({ t: 'stick_snap', snap: stickSnap } as NetMessage));
+            }
+          } else {
+            dc.send(JSON.stringify({ t: 'snap', snap } as NetMessage));
+          }
+        } catch {}
+      }
     } else {
       // PeerJS fallback with generous backpressure guard (64KB) & safe DataChannel open check
       for (const [_, conn] of this.connections) {
@@ -931,6 +1239,21 @@ export class LocalPeerManager {
 
     if (this.transport === 'socket.io' && this.socket) {
       this.socket.emit('prompt_skill', { playerId, kind, choices });
+    } else if (this.transport === 'offline-rtc') {
+      for (const [_, entry] of this.rtcPeers) {
+        if (entry.playerId === playerId && entry.dc && entry.dc.readyState === 'open') {
+          try {
+            entry.dc.send(
+              JSON.stringify({
+                t: 'prompt_skill',
+                kind,
+                choices,
+              } as NetMessage)
+            );
+          } catch {}
+          break;
+        }
+      }
     } else {
       for (const [_, conn] of this.connections) {
         if ((conn as any)._playerId === playerId) {
@@ -946,6 +1269,17 @@ export class LocalPeerManager {
   }
 
   private broadcastPeerMessage(msg: NetMessage): void {
+    if (this.transport === 'offline-rtc') {
+      const raw = JSON.stringify(msg);
+      for (const [_, entry] of this.rtcPeers) {
+        if (entry.dc && entry.dc.readyState === 'open') {
+          try {
+            entry.dc.send(raw);
+          } catch {}
+        }
+      }
+      return;
+    }
     for (const [_, conn] of this.connections) {
       if (conn.open) {
         conn.send(msg);
@@ -965,7 +1299,11 @@ export class LocalPeerManager {
   private startPeerPingLoop(): void {
     this.stopPingLoop();
     this.pingInterval = window.setInterval(() => {
-      if (this.hostConnection && this.hostConnection.open) {
+      if (this.transport === 'offline-rtc') {
+        if (this.hostRtc?.dc && this.hostRtc.dc.readyState === 'open') {
+          this.sendToHost({ t: 'ping', timestamp: performance.now() });
+        }
+      } else if (this.hostConnection && this.hostConnection.open) {
         this.hostConnection.send({
           t: 'ping',
           timestamp: performance.now(),
@@ -1020,6 +1358,27 @@ export class LocalPeerManager {
         this.peer.destroy();
       } catch {}
       this.peer = null;
+    }
+
+    for (const [_, entry] of this.rtcPeers) {
+      try {
+        entry.dc?.close();
+      } catch {}
+      try {
+        entry.pc.close();
+      } catch {}
+    }
+    this.rtcPeers.clear();
+    this.pendingRtcOfferId = null;
+
+    if (this.hostRtc) {
+      try {
+        this.hostRtc.dc?.close();
+      } catch {}
+      try {
+        this.hostRtc.pc.close();
+      } catch {}
+      this.hostRtc = null;
     }
   }
 }

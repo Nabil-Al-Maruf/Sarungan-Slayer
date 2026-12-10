@@ -214,7 +214,10 @@ export function updateEnemies(state: GameState, dt: number): void {
     }
 
     if (enemy.hitFlashTimer > 0) enemy.hitFlashTimer = Math.max(0, enemy.hitFlashTimer - dt);
-    if (enemy.stunTimer > 0) enemy.stunTimer = Math.max(0, enemy.stunTimer - dt);
+    if (enemy.stunTimer > 0) {
+      enemy.stunTimer = Math.max(0, enemy.stunTimer - dt);
+      if (enemy.stunTimer === 0) enemy.stunKind = undefined;
+    }
     if (enemy.attackCooldown > 0) enemy.attackCooldown = Math.max(0, enemy.attackCooldown - dt);
     if (enemy.specialTimer > 0) enemy.specialTimer = Math.max(0, enemy.specialTimer - dt);
 

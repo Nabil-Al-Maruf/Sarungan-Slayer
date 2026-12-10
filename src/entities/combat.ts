@@ -6,7 +6,6 @@ import {
   MELEE_ULT_GAIN,
   PROJ_ULT_GAIN,
   ULT_DAMAGE_PER_TICK,
-  ULT_KNOCKBACK,
   ULT_RADIUS,
   ULT_TICK_INTERVAL,
 } from '../core/constants';
@@ -87,7 +86,8 @@ export function resolveCombat(state: GameState, dt: number): void {
           if (!blocked && elem !== 'none') {
             if (elem === 'petir') {
               finalDmg += 6 * elemLevel;
-              enemy.stunTimer = Math.max(enemy.stunTimer, 0.28 * elemLevel);
+              enemy.stunTimer = Math.max(enemy.stunTimer, 0.35 * elemLevel);
+              if (enemy.stunKind !== 'freeze') enemy.stunKind = 'electric';
               for (let k = 0; k < 5; k++) {
                 state.particles.push({
                   x: enemy.x + (Math.random() - 0.5) * 16,
@@ -145,7 +145,8 @@ export function resolveCombat(state: GameState, dt: number): void {
             } else if (elem === 'es') {
               // Es Gletser: Frost shatter bonus damage + Deep Freeze stun
               finalDmg += 5 * elemLevel;
-              enemy.stunTimer = Math.max(enemy.stunTimer, 0.25 * elemLevel);
+              enemy.stunTimer = Math.max(enemy.stunTimer, 0.45 * elemLevel);
+              enemy.stunKind = 'freeze';
               for (let k = 0; k < 6; k++) {
                 state.particles.push({
                   x: enemy.x + (Math.random() - 0.5) * 16,
@@ -160,6 +161,25 @@ export function resolveCombat(state: GameState, dt: number): void {
                   life: 0.22 + Math.random() * 0.12,
                   maxLife: 0.34,
                   gravity: 160,
+                });
+              }
+            } else if (elem === 'badai') {
+              // Badai Topan: Razor cyclone wind slices + bonus damage
+              finalDmg += 7 * elemLevel;
+              for (let k = 0; k < 6; k++) {
+                state.particles.push({
+                  x: enemy.x + (Math.random() - 0.5) * 18,
+                  y: enemy.y + (Math.random() - 0.5) * 18,
+                  z: 14,
+                  vx: nx * 160 + (Math.random() - 0.5) * 120,
+                  vy: ny * 160 + (Math.random() - 0.5) * 120,
+                  vz: 50 + Math.random() * 60,
+                  size: 3 + Math.random() * 2,
+                  color: Math.random() < 0.6 ? '#38bdf8' : '#e0f2fe',
+                  alpha: 0.9,
+                  life: 0.2 + Math.random() * 0.1,
+                  maxLife: 0.3,
+                  gravity: 0,
                 });
               }
             } else if (elem === 'daun') {
@@ -221,22 +241,23 @@ export function resolveCombat(state: GameState, dt: number): void {
 
       if (uType === 'gasing') {
         player.ultTickTimer -= dt;
+        const gasingRadius = ULT_RADIUS + 24;
 
-        // Suction Vacuum: Whirlwind pulls nearby enemies towards the center!
+        // Suction Vacuum: Whirlwind pulls nearby enemies tightly towards the center!
         for (const enemy of state.enemies) {
           if (enemy.hp <= 0) continue;
           const dx = enemy.x - player.x;
           const dy = enemy.y - player.y;
           const d = Math.hypot(dx, dy);
-          if (d > 18 && d <= ULT_RADIUS + 95) {
-            const pullForce = (1 - d / (ULT_RADIUS + 95)) * 260;
+          if (d > 14 && d <= gasingRadius + 95) {
+            const pullForce = (1 - d / (gasingRadius + 95)) * 340;
             enemy.x -= (dx / d) * pullForce * dt;
             enemy.y -= (dy / d) * pullForce * dt;
           }
         }
 
         const angle = state.time * 18 + Math.random() * Math.PI * 2;
-        const dist = 28 + Math.random() * (ULT_RADIUS - 24);
+        const dist = 28 + Math.random() * (gasingRadius - 24);
         state.particles.push({
           x: player.x + Math.cos(angle) * dist,
           y: player.y + Math.sin(angle) * (dist * 0.72),
@@ -263,16 +284,19 @@ export function resolveCombat(state: GameState, dt: number): void {
             const dx = enemy.x - player.x;
             const dy = enemy.y - player.y;
             const d = Math.hypot(dx, dy);
-            if (d <= ULT_RADIUS + enemy.radius) {
+            if (d <= gasingRadius + enemy.radius) {
               const nx = d > 0.1 ? dx / d : 1;
               const ny = d > 0.1 ? dy / d : 0;
+              // Keep enemies swirled inward instead of knocking them out of the tornado!
+              const swirlVx = -nx * 75 - ny * 55;
+              const swirlVy = -ny * 75 + nx * 55;
               hitEnemy(
                 state,
                 enemy,
                 player,
-                Math.round(ULT_DAMAGE_PER_TICK * player.dmgMult * (player.ultDmgMult || 1)),
-                nx * ULT_KNOCKBACK,
-                ny * ULT_KNOCKBACK,
+                Math.round(28 * player.dmgMult * (player.ultDmgMult || 1)),
+                swirlVx,
+                swirlVy,
                 0,
                 false
               );
@@ -282,8 +306,8 @@ export function resolveCombat(state: GameState, dt: number): void {
           for (const crate of state.crates) {
             if (crate.hp <= 0) continue;
             const d = Math.hypot(crate.x - player.x, crate.y - player.y);
-            if (d <= ULT_RADIUS + crate.radius) {
-              damageCrate(state, crate, ULT_DAMAGE_PER_TICK);
+            if (d <= gasingRadius + crate.radius) {
+              damageCrate(state, crate, ULT_DAMAGE_PER_TICK + 10);
             }
           }
         }
@@ -292,22 +316,32 @@ export function resolveCombat(state: GameState, dt: number): void {
         if (player.ultActiveTimer <= 0) {
           state.soundQueue.push('crate_break');
           state.shakeTimer = 0.35;
-          state.shakeIntensity = 8;
+          state.shakeIntensity = 9;
+          state.floatingTexts.push({
+            x: player.x,
+            y: player.y - player.z - 62,
+            vy: -50,
+            text: '🌀 BADAI LEDAK!',
+            color: '#38bdf8',
+            scale: 1.25,
+            life: 1.0,
+            maxLife: 1.0,
+          });
           for (const enemy of state.enemies) {
             if (enemy.hp <= 0) continue;
             const dx = enemy.x - player.x;
             const dy = enemy.y - player.y;
             const d = Math.hypot(dx, dy);
-            if (d <= ULT_RADIUS + 60) {
+            if (d <= gasingRadius + 65) {
               const nx = d > 0.1 ? dx / d : 1;
               const ny = d > 0.1 ? dy / d : 0;
               hitEnemy(
                 state,
                 enemy,
                 player,
-                Math.round(65 * player.dmgMult),
-                nx * 420,
-                ny * 420,
+                Math.round(135 * player.dmgMult * (player.ultDmgMult || 1)),
+                nx * 440,
+                ny * 440,
                 160,
                 false
               );
@@ -331,6 +365,7 @@ export function resolveCombat(state: GameState, dt: number): void {
               const nx = d > 0.1 ? dx / d : 1;
               const ny = d > 0.1 ? dy / d : 0;
               enemy.stunTimer = Math.max(enemy.stunTimer, 0.55); // Disrupts enemy attacks
+              if (!enemy.stunKind) enemy.stunKind = 'normal';
               hitEnemy(
                 state,
                 enemy,
@@ -419,6 +454,43 @@ export function resolveCombat(state: GameState, dt: number): void {
     proj.x += proj.vx * dt;
     proj.y += proj.vy * dt;
 
+    // Gus Dimas Naga Barong spawns sacred flame trail directly along the dragon's exact flight path
+    if (proj.kind === 'naga') {
+      proj.trailTimer = (proj.trailTimer ?? 0) - dt;
+      if (proj.trailTimer <= 0) {
+        proj.trailTimer = 0.11;
+        state.hazards.push({
+          id: state.nextEntityId++,
+          kind: 'naga_flame',
+          ownerId: proj.ownerId,
+          x: proj.x,
+          y: proj.y,
+          radius: 44,
+          delay: 0,
+          maxDelay: 0,
+          damage: Math.round(42 * (owner?.dmgMult ?? 1)),
+          detonated: true,
+          flashTimer: 2.6,
+        });
+      }
+      if (Math.random() < 0.85) {
+        state.particles.push({
+          x: proj.x + (Math.random() - 0.5) * 18,
+          y: proj.y + (Math.random() - 0.5) * 14,
+          z: 10,
+          vx: -proj.vx * 0.18 + (Math.random() - 0.5) * 30,
+          vy: -proj.vy * 0.18 + (Math.random() - 0.5) * 30,
+          vz: 35 + Math.random() * 45,
+          size: 4 + Math.random() * 3,
+          color: Math.random() < 0.5 ? '#34d399' : '#facc15',
+          alpha: 0.9,
+          life: 0.25,
+          maxLife: 0.25,
+          gravity: -25,
+        });
+      }
+    }
+
     if (Math.random() < 0.72) {
       const trailCol =
         proj.kind === 'mercon' || proj.kind === 'mercon_bomb'
@@ -474,8 +546,10 @@ export function resolveCombat(state: GameState, dt: number): void {
             projDmg = Math.round(projDmg * 1.5);
           }
           enemy.stunTimer = Math.max(enemy.stunTimer, 0.85);
+          if (!enemy.stunKind) enemy.stunKind = 'normal';
         } else if (proj.kind === 'clurit') {
-          enemy.stunTimer = Math.max(enemy.stunTimer, 0.35);
+          enemy.stunTimer = Math.max(enemy.stunTimer, 0.38);
+          if (enemy.stunKind !== 'freeze') enemy.stunKind = 'electric';
         } else if (proj.kind === 'tasbih' && owner && !owner.knockedDown) {
           owner.hp = Math.min(owner.maxHp, owner.hp + 3);
         }
@@ -546,18 +620,21 @@ export function resolveCombat(state: GameState, dt: number): void {
     if (expired) {
       if (proj.kind === 'mercon' || proj.kind === 'mercon_bomb') {
         const isCluster = proj.kind === 'mercon_bomb';
-        const blastRadius = isCluster ? 88 : 85;
-        const blastDmg = isCluster ? Math.round(proj.damage * 0.95) : proj.damage;
+        const blastRadius = isCluster ? 74 : 85;
+        const blastDmg = isCluster ? Math.round(proj.damage * 0.9) : proj.damage;
         state.soundQueue.push('crate_break');
         state.shakeTimer = Math.max(state.shakeTimer, isCluster ? 0.25 : 0.4);
         state.shakeIntensity = Math.max(state.shakeIntensity, isCluster ? 6 : 9);
+        let grantedBlastUlt = false;
         for (const e of state.enemies) {
-          if (e.hp <= 0) continue;
+          if (e.hp <= 0 || proj.hitIds.includes(e.id)) continue;
           const d = Math.hypot(e.x - proj.x, e.y - proj.y);
           if (d <= blastRadius + e.radius) {
             const nx = d > 0.1 ? (e.x - proj.x) / d : 1;
             const ny = d > 0.1 ? (e.y - proj.y) / d : 0;
-            hitEnemy(state, e, owner, blastDmg, nx * 320, ny * 320, isCluster ? 8 : 20, false);
+            const ultReward = isCluster && !grantedBlastUlt ? 6 : 0;
+            grantedBlastUlt = true;
+            hitEnemy(state, e, owner, blastDmg, nx * 320, ny * 320, ultReward, false);
           }
         }
         if (!isCluster) {
@@ -568,12 +645,12 @@ export function resolveCombat(state: GameState, dt: number): void {
             ownerId: proj.ownerId,
             x: proj.x,
             y: proj.y,
-            radius: 75,
+            radius: 70,
             delay: 0,
             maxDelay: 0,
-            damage: Math.round(40 * (owner?.dmgMult ?? 1)),
+            damage: Math.round(30 * (owner?.dmgMult ?? 1)),
             detonated: true,
-            flashTimer: 3.5,
+            flashTimer: 2.8,
           });
         }
         // Fiery explosion particles
@@ -994,6 +1071,7 @@ export function hitEnemy(
   enemy.hitFlashTimer = 0.12;
   if (!enemy.isBoss) {
     enemy.stunTimer = Math.max(enemy.stunTimer, blocked ? 0.1 : 0.24);
+    if (!enemy.stunKind) enemy.stunKind = 'normal';
     enemy.vx = kbX;
     enemy.vy = kbY;
     enemy.vz = Math.max(enemy.vz, blocked ? 40 : 145);
@@ -1008,8 +1086,16 @@ export function hitEnemy(
   if (attacker && ultGain > 0 && attacker.ultActiveTimer <= 0) {
     attacker.ult = Math.min(attacker.maxUlt, attacker.ult + ultGain);
   }
-  if (attacker && !defenseSource && (attacker.lifestealOnHit || 0) > 0 && !attacker.knockedDown) {
-    attacker.hp = Math.min(attacker.maxHp, attacker.hp + (attacker.lifestealOnHit || 0));
+  if (
+    attacker &&
+    !defenseSource &&
+    (attacker.lifestealOnHit || 0) > 0 &&
+    !attacker.knockedDown &&
+    (attacker.lifestealCooldown || 0) <= 0
+  ) {
+    const healAmt = Math.min(5, attacker.lifestealOnHit || 0);
+    attacker.hp = Math.min(attacker.maxHp, attacker.hp + healAmt);
+    attacker.lifestealCooldown = 0.65;
   }
 
   state.soundQueue.push(blocked ? 'crate_hit' : 'hit');

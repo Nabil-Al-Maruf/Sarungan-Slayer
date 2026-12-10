@@ -419,6 +419,10 @@ export function stepBrawl(
     // Cooldown & timers
     if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
     if (player.hitFlashTimer > 0) player.hitFlashTimer = Math.max(0, player.hitFlashTimer - dt);
+    if ((player.stunVisualTimer ?? 0) > 0) {
+      player.stunVisualTimer = Math.max(0, (player.stunVisualTimer ?? 0) - dt);
+      if (player.stunVisualTimer === 0) player.stunKind = undefined;
+    }
     if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
     if (player.meleeCooldown > 0) player.meleeCooldown = Math.max(0, player.meleeCooldown - dt);
     if (player.meleeTimer > 0) player.meleeTimer = Math.max(0, player.meleeTimer - dt);
@@ -1163,6 +1167,7 @@ function executeHeroMelee(
       // HIT!
       const isFinisher = player.meleeComboStep === 3;
       let baseDmg = (isFinisher ? 28 : 14) * hDef.dmgMult;
+      if (elem === 'badai') baseDmg += 5 * elemLevel;
       if (elem === 'petir') baseDmg += 4 * elemLevel;
       if (elem === 'api') baseDmg += 6 * elemLevel;
       if (elem === 'es') baseDmg += 4 * elemLevel;
@@ -1175,8 +1180,16 @@ function executeHeroMelee(
 
       other.hp = Math.max(0, other.hp - baseDmg);
       other.hitFlashTimer = isFinisher ? 0.2 : 0.13;
-      if (elem === 'petir') other.hitFlashTimer = Math.max(other.hitFlashTimer, 0.2);
-      if (elem === 'es') other.hitFlashTimer = Math.max(other.hitFlashTimer, 0.21);
+      if (elem === 'petir') {
+        other.hitFlashTimer = Math.max(other.hitFlashTimer, 0.2);
+        other.stunVisualTimer = Math.max(other.stunVisualTimer || 0, 0.42);
+        if (other.stunKind !== 'freeze') other.stunKind = 'electric';
+      }
+      if (elem === 'es') {
+        other.hitFlashTimer = Math.max(other.hitFlashTimer, 0.21);
+        other.stunVisualTimer = Math.max(other.stunVisualTimer || 0, 0.45);
+        other.stunKind = 'freeze';
+      }
       if (elem === 'daun' && !other.isGrounded) other.vy = Math.min(other.vy, -155);
       other.lastHitBy = player.id;
       other.lastHitTime = state.time;
@@ -1482,9 +1495,19 @@ function executeHeroUltTick(
     const d = Math.hypot(other.x - player.x, other.y - player.y);
     if (d < ultRadius) {
       const isExecute = uType === 'petir' && other.hp < other.maxHp * 0.45;
-      const tickDmg = (isExecute ? 14 : 11) * hDef.dmgMult;
+      const tickDmg =
+        uType === 'gasing'
+          ? (player.ultActiveTimer <= 0.28 ? 22 : 14) * hDef.dmgMult
+          : (isExecute ? 14 : 11) * hDef.dmgMult;
       other.hp = Math.max(0, other.hp - tickDmg);
       other.hitFlashTimer = uType === 'petir' ? 0.28 : uType === 'gempa' ? 0.26 : 0.16;
+      if (uType === 'gempa') {
+        other.stunVisualTimer = Math.max(other.stunVisualTimer || 0, 0.85);
+        other.stunKind = 'freeze';
+      } else if (uType === 'petir') {
+        other.stunVisualTimer = Math.max(other.stunVisualTimer || 0, 0.8);
+        if (other.stunKind !== 'freeze') other.stunKind = 'electric';
+      }
       other.lastHitBy = player.id;
       other.lastHitTime = state.time;
       other.isGrounded = false;

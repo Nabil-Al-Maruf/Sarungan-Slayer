@@ -440,6 +440,19 @@ export function drawPlayer(
     drawTopDownArekRig(ctx, player, palette, time);
   }
 
+  if ((player.stunVisualTimer ?? 0) > 0 && player.stunKind) {
+    drawStatusEffectOverlay(
+      ctx,
+      player.x,
+      player.y,
+      player.z,
+      1,
+      player.stunVisualTimer ?? 0,
+      player.stunKind,
+      time
+    );
+  }
+
   // 3. Clean Nametag Above Head (with Hero Icon & Stocks if in Brawl)
   ctx.save();
   const tagY = player.y - player.z - 60;
@@ -1593,12 +1606,15 @@ export function drawEnemy(ctx: CanvasRenderingContext2D, enemy: EnemyState, time
   ctx.restore();
 
   ctx.save();
-  ctx.translate(enemy.x, enemy.y - enemy.z);
+  const elecJitterX = enemy.stunTimer > 0 && enemy.stunKind === 'electric' ? Math.sin(time * 75 + enemy.id) * 2.5 : 0;
+  ctx.translate(enemy.x + elecJitterX, enemy.y - enemy.z);
   const flipX = enemy.dirX < -0.15 ? -1 : 1;
   ctx.scale(flipX * enemy.scaleX * sizeScale, enemy.scaleY * sizeScale);
-  // Subtle shambling sway for undead & running enemies
-  const shambleTilt =
-    enemy.kind === 'zombie_pocong'
+  // Subtle shambling sway for undead & running enemies (frozen solid when encased in ice!)
+  const isFrozenSolid = enemy.stunTimer > 0 && enemy.stunKind === 'freeze';
+  const shambleTilt = isFrozenSolid
+    ? 0
+    : enemy.kind === 'zombie_pocong'
       ? Math.sin(enemy.animTime) * 0.14
       : enemy.kind.startsWith('zombie_')
         ? Math.sin(enemy.animTime * 0.5) * 0.06
@@ -2030,6 +2046,19 @@ export function drawEnemy(ctx: CanvasRenderingContext2D, enemy: EnemyState, time
 
   ctx.restore();
 
+  if (enemy.stunTimer > 0) {
+    drawStatusEffectOverlay(
+      ctx,
+      enemy.x,
+      enemy.y,
+      enemy.z,
+      sizeScale,
+      enemy.stunTimer,
+      enemy.stunKind || 'normal',
+      time
+    );
+  }
+
   // Regular Enemy HP Bar (Sleek rounded pill with border)
   if (!enemy.isBoss) {
     const barW = 36;
@@ -2048,6 +2077,195 @@ export function drawEnemy(ctx: CanvasRenderingContext2D, enemy: EnemyState, time
       ctx.beginPath();
       ctx.roundRect(bx, by, Math.max(3, barW * ratio), barH, 2);
       ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+/**
+ * Unmistakable visual status overlays for Ice Freeze, Electric Stun, and Heavy Dizzy Stun.
+ */
+function drawStatusEffectOverlay(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  z: number,
+  sizeScale: number,
+  stunTimer: number,
+  stunKind: 'normal' | 'electric' | 'freeze',
+  time: number
+): void {
+  const footY = y - z;
+  const s = Math.max(0.85, sizeScale);
+
+  if (stunKind === 'freeze') {
+    ctx.save();
+    // 1. Frost halo ring on ground
+    ctx.fillStyle = 'rgba(103, 232, 249, 0.38)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 3, 24 * s, 10 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 2. Translucent faceted crystalline Ice Block encasement around character
+    const boxW = 38 * s;
+    const boxH = 52 * s;
+    const bx = x - boxW * 0.5;
+    const by = footY - boxH + 4;
+
+    const iceGrad = ctx.createLinearGradient(bx, by, bx + boxW, by + boxH);
+    iceGrad.addColorStop(0, 'rgba(224, 242, 254, 0.62)');
+    iceGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.36)');
+    iceGrad.addColorStop(1, 'rgba(14, 116, 144, 0.52)');
+    ctx.fillStyle = iceGrad;
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, boxW, boxH, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    // Outer crisp ink border for cartoon readability
+    ctx.strokeStyle = '#0284c7';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(bx + 1.5, by + 1.5, boxW - 3, boxH - 3);
+
+    // 3. Diagonal specular glass shine streaks inside ice block
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(bx + 6, by + 14);
+    ctx.lineTo(bx + 16, by + 4);
+    ctx.moveTo(bx + 8, by + 28);
+    ctx.lineTo(bx + 26, by + 8);
+    ctx.stroke();
+
+    // 4. Jagged icicle crystal spikes jutting from base & top
+    ctx.fillStyle = '#bae6fd';
+    ctx.strokeStyle = '#0369a1';
+    ctx.lineWidth = 1.6;
+    for (const [sxOff, spW, spH] of [
+      [-15 * s, 7, 13],
+      [11 * s, 7, 15],
+      [0, 6, 10],
+    ]) {
+      const syBase = sxOff === 0 ? by + 2 : footY + 1;
+      const tipY = sxOff === 0 ? syBase - spH : syBase - spH * 1.1;
+      ctx.beginPath();
+      ctx.moveTo(x + sxOff - spW * 0.5, syBase);
+      ctx.lineTo(x + sxOff, tipY);
+      ctx.lineTo(x + sxOff + spW * 0.5, syBase);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 5. Rotating 6-point snowflake + "BEKU!" badge above head
+    if (stunTimer > 0.12) {
+      const badgeY = footY - 62 * s;
+      ctx.save();
+      ctx.translate(x - 18, badgeY - 3);
+      ctx.rotate(time * 2.2);
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 2;
+      for (let arm = 0; arm < 3; arm++) {
+        ctx.save();
+        ctx.rotate((arm * Math.PI) / 3);
+        ctx.beginPath();
+        ctx.moveTo(-6, 0);
+        ctx.lineTo(6, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      ctx.font = '900 10px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#082f49';
+      ctx.strokeText('BEKU!', x + 8, badgeY);
+      ctx.fillStyle = '#a5f3fc';
+      ctx.fillText('BEKU!', x + 8, badgeY);
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (stunKind === 'electric') {
+    ctx.save();
+    // 1. Voltage ground circle
+    ctx.strokeStyle = Math.floor(time * 20) % 2 === 0 ? '#38bdf8' : '#fde047';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2, 22 * s, 9 * s, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 2. Crackling jagged lightning bolts around torso
+    for (let b = 0; b < 3; b++) {
+      const sideX = (b - 1) * 14 * s + Math.sin(time * 40 + b * 2) * 3;
+      const topY = footY - 46 * s;
+      const botY = footY - 6;
+      const midY = (topY + botY) * 0.5;
+      const zigX = (b % 2 === 0 ? 1 : -1) * 6 * Math.cos(time * 50 + b);
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(x + sideX, topY);
+      ctx.lineTo(x + sideX + zigX, midY - 5);
+      ctx.lineTo(x + sideX - zigX, midY + 5);
+      ctx.lineTo(x + sideX, botY);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+
+    // 3. Orbiting sparks & "⚡ STUN" badge
+    const badgeY = footY - 62 * s;
+    ctx.font = '900 10px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#090c14';
+    ctx.strokeText('⚡ STUN', x, badgeY);
+    ctx.fillStyle = '#fde047';
+    ctx.fillText('⚡ STUN', x, badgeY);
+    ctx.restore();
+    return;
+  }
+
+  // Normal heavy stun: orbiting dizzy stars (only when stunned > 0.28s so regular hitstun stays crisp)
+  if (stunTimer > 0.28) {
+    ctx.save();
+    const orbitY = footY - 54 * s;
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(x, orbitY, 16, 5.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    for (let i = 0; i < 3; i++) {
+      const ang = time * 6.5 + (i * Math.PI * 2) / 3;
+      const sx = x + Math.cos(ang) * 16;
+      const sy = orbitY + Math.sin(ang) * 5.5;
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#090c14';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 4.5);
+      ctx.lineTo(sx + 1.5, sy - 1.5);
+      ctx.lineTo(sx + 4.5, sy);
+      ctx.lineTo(sx + 1.5, sy + 1.5);
+      ctx.lineTo(sx, sy + 4.5);
+      ctx.lineTo(sx - 1.5, sy + 1.5);
+      ctx.lineTo(sx - 4.5, sy);
+      ctx.lineTo(sx - 1.5, sy - 1.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     }
     ctx.restore();
   }

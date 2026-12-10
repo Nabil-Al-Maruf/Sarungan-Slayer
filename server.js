@@ -30,6 +30,11 @@ const io = new Server(server, {
 
 const PORT = process.env.PORT || 3000;
 
+app.get('/api/lan-info', (_req, res) => {
+  const { wifiIps, bluetoothIps } = getCategorizedLocalIps();
+  res.json({ wifiIps, bluetoothIps, port: PORT });
+});
+
 // Serve static frontend assets
 if (fs.existsSync(distDir)) {
   app.use(express.static(distDir));
@@ -470,34 +475,47 @@ io.on('connection', (socket) => {
   });
 });
 
-// Helper: collect non-internal IPv4 addresses
-function getLocalIps() {
+// Helper: collect non-internal IPv4 addresses categorized into Wi-Fi/LAN & Bluetooth PAN
+function getCategorizedLocalIps() {
   const nets = os.networkInterfaces();
-  const results = [];
+  const wifiIps = [];
+  const bluetoothIps = [];
   for (const name of Object.keys(nets)) {
+    const isBtIface = /bluetooth|bnep|pan/i.test(name);
     for (const net of nets[name] || []) {
       if (net.family === 'IPv4' && !net.internal) {
-        results.push(net.address);
+        if (isBtIface || /^192\.168\.44\./.test(net.address) || /^169\.254\./.test(net.address)) {
+          bluetoothIps.push(net.address);
+        } else {
+          wifiIps.push(net.address);
+        }
       }
     }
   }
-  return results;
+  return { wifiIps, bluetoothIps };
 }
 
 server.listen(PORT, '0.0.0.0', () => {
-  const ips = getLocalIps();
+  const { wifiIps, bluetoothIps } = getCategorizedLocalIps();
   console.log('\n' + '='.repeat(64));
-  console.log(' 🔥 AREK SARUNGAN SLAYER — LOCAL MULTIPLAYER SERVER (v1.8.0)');
-  console.log(' ⚡ Node.js + Socket.IO (Bebas Kuota, Anti-Cloudflare, 100% Free!)');
+  console.log(' 🔥 AREK SARUNGAN SLAYER — LOCAL MULTIPLAYER SERVER (v2.3.0)');
+  console.log(' ⚡ Node.js + Socket.IO (Wi-Fi LAN & Bluetooth PAN • Bebas Kuota!)');
   console.log('='.repeat(64));
   console.log(` 🖥️  Local:    http://localhost:${PORT}`);
-  if (ips.length > 0) {
+  if (wifiIps.length > 0) {
     console.log(' 📱  Wi-Fi / LAN IP (Buka di HP / Laptop teman dalam 1 Wi-Fi):');
-    for (const ip of ips) {
+    for (const ip of wifiIps) {
       console.log(`     👉  http://${ip}:${PORT}`);
     }
-  } else {
-    console.log(' ⚠️  Tidak terdeteksi adaptor Wi-Fi/LAN aktif. Hubungkan ke Wi-Fi atau Hotspot.');
+  }
+  if (bluetoothIps.length > 0) {
+    console.log(' 🔵  Bluetooth PAN IP (Tethering Bluetooth tanpa Wi-Fi):');
+    for (const ip of bluetoothIps) {
+      console.log(`     👉  http://${ip}:${PORT}`);
+    }
+  }
+  if (wifiIps.length === 0 && bluetoothIps.length === 0) {
+    console.log(' ⚠️  Tidak terdeteksi adaptor Wi-Fi/LAN/Bluetooth aktif.');
   }
   console.log('='.repeat(64));
   console.log(' Tekan Ctrl+C untuk menghentikan server.\n');

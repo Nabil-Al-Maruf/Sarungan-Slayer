@@ -138,19 +138,82 @@ export class InputManager {
     return false;
   }
 
-  public sample(): PlayerInput {
-    const stickActive = Math.hypot(this.analogX, this.analogY) > 0.14;
-    const up = this.isActionHeld('up') || (stickActive && this.analogY < -0.28);
-    const down = this.isActionHeld('down') || (stickActive && this.analogY > 0.28);
-    const left = this.isActionHeld('left') || (stickActive && this.analogX < -0.28);
-    const right = this.isActionHeld('right') || (stickActive && this.analogX > 0.28);
+  private sampleBluetoothGamepad(): {
+    gx: number;
+    gy: number;
+    up: boolean;
+    down: boolean;
+    left: boolean;
+    right: boolean;
+    jump: boolean;
+    dash: boolean;
+    melee: boolean;
+    proj: boolean;
+    ult: boolean;
+    shop: boolean;
+  } {
+    const empty = {
+      gx: 0,
+      gy: 0,
+      up: false,
+      down: false,
+      left: false,
+      right: false,
+      jump: false,
+      dash: false,
+      melee: false,
+      proj: false,
+      ult: false,
+      shop: false,
+    };
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+      return empty;
+    }
+    const pads = navigator.getGamepads();
+    for (const gp of pads) {
+      if (!gp || !gp.connected) continue;
+      const ax0 = gp.axes[0] ?? 0;
+      const ax1 = gp.axes[1] ?? 0;
+      const gx = Math.abs(ax0) > 0.25 ? ax0 : 0;
+      const gy = Math.abs(ax1) > 0.25 ? ax1 : 0;
+      const btn = (idx: number) => !!gp.buttons[idx]?.pressed;
+      return {
+        gx,
+        gy,
+        up: btn(12) || gy < -0.35,
+        down: btn(13) || gy > 0.35,
+        left: btn(14) || gx < -0.35,
+        right: btn(15) || gx > 0.35,
+        jump: btn(0),
+        dash: btn(1),
+        melee: btn(2),
+        proj: btn(3),
+        ult: btn(5) || btn(7),
+        shop: btn(4) || btn(9),
+      };
+    }
+    return empty;
+  }
 
-    const jump = this.isActionHeld('jump');
-    const dash = this.isActionHeld('dash');
-    const melee = this.isActionHeld('melee');
-    const proj = this.isActionHeld('proj');
-    const ult = this.isActionHeld('ult');
-    const shop = this.isActionHeld('shop');
+  public sample(): PlayerInput {
+    const gp = this.sampleBluetoothGamepad();
+    const gpActive = Math.hypot(gp.gx, gp.gy) > 0.25;
+    const stickActive = Math.hypot(this.analogX, this.analogY) > 0.14;
+    const effX = stickActive ? this.analogX : gp.gx;
+    const effY = stickActive ? this.analogY : gp.gy;
+    const hasVector = stickActive || gpActive;
+
+    const up = this.isActionHeld('up') || (stickActive && this.analogY < -0.28) || gp.up;
+    const down = this.isActionHeld('down') || (stickActive && this.analogY > 0.28) || gp.down;
+    const left = this.isActionHeld('left') || (stickActive && this.analogX < -0.28) || gp.left;
+    const right = this.isActionHeld('right') || (stickActive && this.analogX > 0.28) || gp.right;
+
+    const jump = this.isActionHeld('jump') || gp.jump;
+    const dash = this.isActionHeld('dash') || gp.dash;
+    const melee = this.isActionHeld('melee') || gp.melee;
+    const proj = this.isActionHeld('proj') || gp.proj;
+    const ult = this.isActionHeld('ult') || gp.ult;
+    const shop = this.isActionHeld('shop') || gp.shop;
 
     const consumeEdge = (action: VirtualAction, held: boolean): boolean => {
       return (held && !this.prevState[action]) || this.pendingPresses.has(action);
@@ -174,8 +237,8 @@ export class InputManager {
       down,
       left,
       right,
-      moveX: stickActive ? Math.round(this.analogX * 100) / 100 : undefined,
-      moveY: stickActive ? Math.round(this.analogY * 100) / 100 : undefined,
+      moveX: hasVector ? Math.round(effX * 100) / 100 : undefined,
+      moveY: hasVector ? Math.round(effY * 100) / 100 : undefined,
       jumpPressed: consumeEdge('jump', jump),
       dashPressed: consumeEdge('dash', dash),
       meleePressed: consumeEdge('melee', melee) || touchAutoMelee,

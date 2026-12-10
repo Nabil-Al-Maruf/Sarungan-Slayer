@@ -155,6 +155,19 @@ const btnFullscreenToggle = document.getElementById('btn-fullscreen-toggle') as 
 const inputLobbyName = document.getElementById('input-lobby-name') as HTMLInputElement;
 const localStyleNormalBtn = document.getElementById('local-style-normal') as HTMLButtonElement;
 const localStyleMonitorBtn = document.getElementById('local-style-monitor') as HTMLButtonElement;
+const connModeWifiBtn = document.getElementById('conn-mode-wifi') as HTMLButtonElement | null;
+const connModeBtBtn = document.getElementById('conn-mode-bt') as HTMLButtonElement | null;
+const btP2pPanel = document.getElementById('bluetooth-p2p-panel') as HTMLDivElement | null;
+const btLanHintEl = document.getElementById('bt-lan-hint') as HTMLElement | null;
+const btnBtCreateOffer = document.getElementById('btn-bt-create-offer') as HTMLButtonElement | null;
+const btHostOfferOut = document.getElementById('bt-host-offer-out') as HTMLTextAreaElement | null;
+const btnBtCopyOffer = document.getElementById('btn-bt-copy-offer') as HTMLButtonElement | null;
+const btHostAnswerIn = document.getElementById('bt-host-answer-in') as HTMLTextAreaElement | null;
+const btnBtCompleteAnswer = document.getElementById('btn-bt-complete-answer') as HTMLButtonElement | null;
+const btClientOfferIn = document.getElementById('bt-client-offer-in') as HTMLTextAreaElement | null;
+const btnBtAcceptOffer = document.getElementById('btn-bt-accept-offer') as HTMLButtonElement | null;
+const btClientAnswerOut = document.getElementById('bt-client-answer-out') as HTMLTextAreaElement | null;
+const btnBtCopyAnswer = document.getElementById('btn-bt-copy-answer') as HTMLButtonElement | null;
 const hotspotGuideTitle = document.getElementById('hotspot-guide-title') as HTMLElement;
 const hotspotGuideStep1 = document.getElementById('hotspot-guide-step1') as HTMLElement;
 const hotspotGuideStep2 = document.getElementById('hotspot-guide-step2') as HTMLElement;
@@ -661,6 +674,8 @@ const localPeer = new LocalPeerManager({
         if (sp.meleeTimer !== undefined) lp.meleeTimer = sp.meleeTimer;
         if (sp.dashTimer !== undefined) lp.dashTimer = sp.dashTimer;
         if (sp.hitFlashTimer !== undefined) lp.hitFlashTimer = sp.hitFlashTimer;
+        lp.stunKind = sp.stunKind;
+        lp.stunVisualTimer = sp.stunVisualTimer ?? 0;
         lp.hp = sp.hp;
         lp.maxHp = sp.maxHp;
         lp.ult = sp.ult;
@@ -692,6 +707,10 @@ const localPeer = new LocalPeerManager({
         netEnemyTargets.set(se.id, { x: se.x, y: se.y });
         const existing = state.enemies.find((e) => e.id === se.id);
         const aiState = se.aiState as EnemyState['aiState'];
+        const decodedStunKind: EnemyState['stunKind'] =
+          se.stun === 3 ? 'freeze' : se.stun === 2 ? 'electric' : se.stun === 1 ? 'normal' : undefined;
+        const decodedStunTimer =
+          se.stun === 3 ? 0.6 : se.stun === 2 ? 0.5 : se.stun === 1 ? 0.35 : 0;
         if (!existing) {
           const eKind = se.kind as EnemyKind;
           const spec = ENEMY_SPECS[eKind];
@@ -712,7 +731,8 @@ const localPeer = new LocalPeerManager({
             hp: se.hp,
             maxHp: se.maxHp,
             hitFlashTimer: se.hitFlash ? 0.14 : 0,
-            stunTimer: se.stun ? 0.25 : 0,
+            stunTimer: decodedStunTimer,
+            stunKind: decodedStunKind,
             attackCooldown: 1,
             specialTimer: 0,
             aiState,
@@ -734,7 +754,8 @@ const localPeer = new LocalPeerManager({
           existing.z = se.z || 0;
           existing.aiState = aiState;
           existing.hitFlashTimer = se.hitFlash ? 0.14 : 0;
-          existing.stunTimer = se.stun ? 0.25 : 0;
+          existing.stunTimer = decodedStunTimer;
+          existing.stunKind = decodedStunKind;
         }
       }
       state.enemies = state.enemies.filter((e) => seenIds.has(e.id));
@@ -1084,23 +1105,27 @@ function renderLobbyRoster(
     .join('');
 }
 
-function setLocalPlayStyle(style: 'normal' | 'coop' | 'monitor'): void {
-  selectedHostRole = style === 'monitor' ? 'monitor' : 'coop';
-  const isNormal = style === 'normal' || style === 'coop';
-  localStyleNormalBtn.classList.toggle('active', isNormal);
-  localStyleMonitorBtn.classList.toggle('active', style === 'monitor');
+let selectedConnMode: 'wifi' | 'bluetooth' = 'wifi';
 
+function refreshLobbyGuideText(style: 'normal' | 'coop' | 'monitor'): void {
+  if (selectedConnMode === 'bluetooth') {
+    hotspotGuideTitle.textContent = '🔵 Cara Mabar Bluetooth (Tanpa Wi-Fi & 0 Kuota):';
+    hotspotGuideStep1.innerHTML =
+      '1. <b>Cara A (Bluetooth Tethering):</b> Nyalakan <i>Penambatan Bluetooth</i> di HP/PC Host, konco konek Bluetooth lalu buka IP Bluetooth (atau tekan <b>BUAT ROOM</b> di bawah).';
+    hotspotGuideStep2.innerHTML =
+      '2. <b>Cara B (Direct P2P 0 Server):</b> Tanpa server pun bisa! Host klik <b>BUAT KODE OFFER</b> di panel biru, kirim ke konco via Bluetooth/chat offline.';
+    hotspotGuideStep3.innerHTML =
+      '3. Konco tempel Offer ➔ klik <b>BUAT KODE BALASAN</b> ➔ kirim balik ke Host &amp; klik <b>SAMBUNGKAN TEMAN</b>! (Gamepad Bluetooth juga otomatis aktif!)';
+    return;
+  }
   if (style === 'monitor') {
     hotspotGuideTitle.textContent = '📺 Cara Mabar 1 Monitor + HP Dadi Stik (0 Kuota):';
     hotspotGuideStep1.innerHTML =
-      '1. Konekno TV/Laptop & kabeh HP nang <b>Wi-Fi / Hotspot HP seng podo</b>.';
+      '1. Konekno TV/Laptop &amp; kabeh HP nang <b>Wi-Fi / Hotspot HP seng podo</b>.';
     hotspotGuideStep2.innerHTML =
       '2. Layar Monitor (Laptop/Tablet/TV) pencet <b>BUAT ROOM MONITOR</b>.';
     hotspotGuideStep3.innerHTML =
       '3. HP konco lebokno <b>Kode Room</b> — layar HP konco otomatis dadi <b>Stick Gamepad</b>!';
-    labelHostModeEl.textContent = '👑 HOST MONITOR (LAYAR UTAMA)';
-    btnCreateRoom.textContent = 'BUAT ROOM MONITOR ➔';
-    btnRoleStick.click();
   } else {
     hotspotGuideTitle.textContent = '📱 Cara Mabar Keroyokan Layar Dewe (Co-op Local):';
     hotspotGuideStep1.innerHTML =
@@ -1109,11 +1134,155 @@ function setLocalPlayStyle(style: 'normal' | 'coop' | 'monitor'): void {
       '2. Siji arek klik <b>BUAT ROOM CO-OP</b>, duduhno kode room / QR nang konco.';
     hotspotGuideStep3.innerHTML =
       '3. Konco ketik kode room terus pencet <b>GABUNG ROOM</b>!';
+  }
+}
+
+async function refreshBluetoothLanHint(): Promise<void> {
+  if (!btLanHintEl) return;
+  const padConnected =
+    typeof navigator !== 'undefined' &&
+    typeof navigator.getGamepads === 'function' &&
+    Array.from(navigator.getGamepads()).some((g) => g && g.connected);
+  const padSuffix = padConnected ? ' • 🎮 Gamepad Bluetooth Terdeteksi' : '';
+  try {
+    const res = await fetch('/api/lan-info');
+    if (res.ok) {
+      const data = (await res.json()) as { wifiIps?: string[]; bluetoothIps?: string[]; port?: number | string };
+      if (data.bluetoothIps && data.bluetoothIps.length > 0) {
+        btLanHintEl.textContent = `🔵 PAN Aktif: http://${data.bluetoothIps[0]}:${data.port || 3000}${padSuffix}`;
+        return;
+      }
+    }
+  } catch {
+    // GitHub Pages or pure offline client
+  }
+  btLanHintEl.textContent =
+    typeof RTCPeerConnection !== 'undefined'
+      ? `✅ Bluetooth Direct P2P & Gamepad Siap${padSuffix}`
+      : `⚠️ Gunakan Browser Chrome/Edge untuk P2P${padSuffix}`;
+}
+
+function setConnectionMode(mode: 'wifi' | 'bluetooth'): void {
+  selectedConnMode = mode;
+  connModeWifiBtn?.classList.toggle('active', mode === 'wifi');
+  connModeBtBtn?.classList.toggle('active', mode === 'bluetooth');
+  btP2pPanel?.classList.toggle('hidden', mode !== 'bluetooth');
+  refreshLobbyGuideText(selectedHostRole);
+  if (mode === 'bluetooth') {
+    void refreshBluetoothLanHint();
+  }
+}
+
+function setLocalPlayStyle(style: 'normal' | 'coop' | 'monitor'): void {
+  selectedHostRole = style === 'monitor' ? 'monitor' : 'coop';
+  const isNormal = style === 'normal' || style === 'coop';
+  localStyleNormalBtn.classList.toggle('active', isNormal);
+  localStyleMonitorBtn.classList.toggle('active', style === 'monitor');
+
+  refreshLobbyGuideText(style);
+
+  if (style === 'monitor') {
+    labelHostModeEl.textContent = '👑 HOST MONITOR (LAYAR UTAMA)';
+    btnCreateRoom.textContent = 'BUAT ROOM MONITOR ➔';
+    btnRoleStick.click();
+  } else {
     labelHostModeEl.textContent = '👑 HOST CO-OP (LAYAR DEWE)';
     btnCreateRoom.textContent = 'BUAT ROOM CO-OP ➔';
     btnRoleCoop.click();
   }
 }
+
+connModeWifiBtn?.addEventListener('click', () => {
+  audio.unlock();
+  setConnectionMode('wifi');
+});
+
+connModeBtBtn?.addEventListener('click', () => {
+  audio.unlock();
+  setConnectionMode('bluetooth');
+});
+
+btnBtCreateOffer?.addEventListener('click', async () => {
+  audio.unlock();
+  triggerAutoFullscreenIfEnabled();
+  localPeer.gameMode = selectedGameMode;
+  try {
+    if (btHostOfferOut) btHostOfferOut.value = 'Membuat kode Offer Bluetooth...';
+    const token = await localPeer.createBluetoothHostOffer(
+      selectedHostRole,
+      playerName,
+      selectedPalette,
+      selectedHeroId
+    );
+    if (btHostOfferOut) btHostOfferOut.value = token;
+    if (btHostAnswerIn) btHostAnswerIn.value = '';
+  } catch (err) {
+    if (lobbyStatusEl) {
+      lobbyStatusEl.textContent = (err as Error).message || 'Gagal membuat Offer Bluetooth.';
+      lobbyStatusEl.style.color = '#f87171';
+    }
+  }
+});
+
+btnBtCopyOffer?.addEventListener('click', () => {
+  if (!btHostOfferOut?.value) return;
+  navigator.clipboard?.writeText(btHostOfferOut.value).catch(() => {});
+  btHostOfferOut.select();
+  if (btnBtCopyOffer) {
+    btnBtCopyOffer.textContent = '✅ TERSALIN!';
+    window.setTimeout(() => {
+      if (btnBtCopyOffer) btnBtCopyOffer.textContent = '📋 SALIN OFFER KE KONCO';
+    }, 1500);
+  }
+});
+
+btnBtCompleteAnswer?.addEventListener('click', async () => {
+  audio.unlock();
+  if (!btHostAnswerIn?.value.trim()) return;
+  try {
+    await localPeer.completeBluetoothAnswer(btHostAnswerIn.value.trim());
+    btHostAnswerIn.value = '';
+  } catch (err) {
+    if (lobbyStatusEl) {
+      lobbyStatusEl.textContent = (err as Error).message || 'Gagal menyambung Answer Bluetooth.';
+      lobbyStatusEl.style.color = '#f87171';
+    }
+  }
+});
+
+btnBtAcceptOffer?.addEventListener('click', async () => {
+  audio.unlock();
+  triggerAutoFullscreenIfEnabled();
+  if (!btClientOfferIn?.value.trim()) return;
+  try {
+    if (btClientAnswerOut) btClientAnswerOut.value = 'Membuat kode Balasan Bluetooth...';
+    const answer = await localPeer.acceptBluetoothOffer(
+      btClientOfferIn.value.trim(),
+      selectedJoinRole,
+      playerName,
+      selectedPalette,
+      selectedHeroId
+    );
+    if (btClientAnswerOut) btClientAnswerOut.value = answer;
+  } catch (err) {
+    if (lobbyStatusEl) {
+      lobbyStatusEl.textContent = (err as Error).message || 'Kode Offer tidak valid.';
+      lobbyStatusEl.style.color = '#f87171';
+    }
+  }
+});
+
+btnBtCopyAnswer?.addEventListener('click', () => {
+  if (!btClientAnswerOut?.value) return;
+  navigator.clipboard?.writeText(btClientAnswerOut.value).catch(() => {});
+  btClientAnswerOut.select();
+  if (btnBtCopyAnswer) {
+    btnBtCopyAnswer.textContent = '✅ TERSALIN!';
+    window.setTimeout(() => {
+      if (btnBtCopyAnswer) btnBtCopyAnswer.textContent = '📋 SALIN BALASAN KE HOST';
+    }, 1500);
+  }
+});
 
 localStyleNormalBtn?.addEventListener('click', () => {
   audio.unlock();

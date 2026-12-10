@@ -170,7 +170,7 @@ export const BUFF_DEFS: Record<BuffId, BuffDef> = {
     id: 'lifesteal',
     icon: '🧛',
     title: 'Sedot Darah Kalimas',
-    desc: 'Pulih +2 HP setiap kali tebasan mengenai zombie',
+    desc: 'Pulih +2 HP (maks +6, jeda 0.65d) saat serangan mengenai musuh',
   },
   crit_chance: {
     id: 'crit_chance',
@@ -294,7 +294,7 @@ export function applyPlayerBuff(
       player.coinMult = Math.round((player.coinMult + 0.25) * 100) / 100;
       break;
     case 'lifesteal':
-      player.lifestealOnHit = (player.lifestealOnHit || 0) + 2;
+      player.lifestealOnHit = Math.min(6, (player.lifestealOnHit || 0) + 2);
       break;
     case 'crit_chance':
       player.critChance = Math.min(0.75, Math.round(((player.critChance || 0) + 0.18) * 100) / 100);

@@ -131,6 +131,7 @@ export interface PlayerState {
   ultGainMult: number;
   coinMult: number;
   lifestealOnHit?: number;
+  lifestealCooldown?: number;
   critChance?: number;
   meleeReachMult?: number;
   knockbackBonusMult?: number;
@@ -182,6 +183,8 @@ export interface PlayerState {
   botJumpTimer?: number;
   isGrounded?: boolean;
   comboResetTimer?: number;
+  stunKind?: 'normal' | 'electric' | 'freeze';
+  stunVisualTimer?: number;
 
   // Visual squash & stretch + walk cycle
   scaleX: number;
@@ -208,6 +211,7 @@ export interface EnemyState {
   maxHp: number;
   hitFlashTimer: number;
   stunTimer: number;
+  stunKind?: 'normal' | 'electric' | 'freeze';
   attackCooldown: number;
   specialTimer: number;
   aiState: 'chase' | 'windup' | 'dash' | 'jump_slam';
@@ -234,6 +238,7 @@ export interface ProjectileState {
   spin?: number;
   returnPhase?: boolean;
   bouncesLeft?: number;
+  trailTimer?: number;
   radius: number;
   damage: number;
   pierceLeft: number;

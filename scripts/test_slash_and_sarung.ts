@@ -19,6 +19,7 @@ import {
   stepComboUlt,
 } from '../src/core/comboUlt';
 import { packGameSnapshot } from '../src/net/protocol';
+import { decodeBluetoothSignal, encodeBluetoothSignal } from '../src/net/localPeer';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -867,6 +868,146 @@ console.log('\n=== TEST 20: Survival Warung Purchase System & Mabar Sync ===');
   const snapBottom = snap.barricades.find((b) => b.id === 'bottom');
   assert(snapLeft?.level === 3, 'packGameSnapshot includes barricade level (Lv.3)');
   assert(snapBottom?.level === 2 && snapBottom.hp === 300, 'packGameSnapshot includes Wave 31+ bottom barricade and its level');
+}
+
+console.log('\n=== TEST 21: Freeze/Stun Visuals, Bima Buff, Pak RT Lifesteal ICD, Naga Path & Bluetooth Mabar ===');
+{
+  // 1. Freeze / Stun kinds & Snapshot encoding
+  const stStun = createSurvivalState(0, undefined, 'Tester', 'bambang');
+  const pb = stStun.players[0];
+  pb.slashElement = 'es';
+  pb.slashElementLevel = 2;
+  const eIce = spawnEnemy(stStun, 'zombie_warga', pb.x + 36, pb.y);
+  pb.meleeTimer = 0.2;
+  pb.meleeSwingId = 1;
+  pb.meleeAngle = 0;
+  resolveCombat(stStun, 1 / 60);
+  assert(eIce.stunKind === 'freeze' && eIce.stunTimer >= 0.85, 'Es melee sets enemy.stunKind = freeze and extends stunTimer');
+
+  const eElec = spawnEnemy(stStun, 'zombie_warga', pb.x + 300, pb.y);
+  pb.slashElement = 'petir';
+  pb.slashElementLevel = 1;
+  pb.x = eElec.x - 36;
+  pb.meleeSwingId = 2;
+  resolveCombat(stStun, 1 / 60);
+  assert(eElec.stunKind === 'electric', 'Petir melee sets enemy.stunKind = electric');
+
+  const stunSnap = packGameSnapshot(stStun, 1);
+  const sIce = stunSnap.enemies?.find((x) => x.id === eIce.id);
+  const sElec = stunSnap.enemies?.find((x) => x.id === eElec.id);
+  assert(sIce?.stun === 3 && sElec?.stun === 2, 'Snapshot encodes freeze=3 and electric=2');
+
+  // Gempa Ult deep freeze
+  pb.ult = pb.maxUlt;
+  pb.ultType = 'gempa';
+  const eBoss = spawnEnemy(stStun, 'zombie_gendruwo', pb.x + 60, pb.y);
+  const inpUlt = createBlankInput();
+  inpUlt.ultPressed = true;
+  updatePlayer(stStun, pb, inpUlt, 1 / 60);
+  assert(eBoss.stunKind === 'freeze' && eBoss.stunTimer >= 1.8, 'Bang Bambang Gempa Ult freezes enemies solidly');
+
+  // 2. Cak Bima dmgMult, Badai bonus damage, and Gasing Ult pull + stronger damage
+  const bimaDef = getHeroDef('bima');
+  assert(bimaDef.dmgMult >= 1.12, `Cak Bima dmgMult buffed >= 1.12 (got ${bimaDef.dmgMult})`);
+
+  const stBima = createSurvivalState(0, undefined, 'Bima', 'bima');
+  const pBima = stBima.players[0];
+  const eNone = spawnEnemy(stBima, 'zombie_warga', pBima.x + 35, pBima.y);
+  eNone.hp = 500;
+  eNone.maxHp = 500;
+  pBima.slashElement = 'none';
+  pBima.meleeTimer = 0.2;
+  pBima.meleeSwingId = 1;
+  pBima.meleeAngle = 0;
+  resolveCombat(stBima, 1 / 60);
+  const dmgWithoutElem = 500 - eNone.hp;
+
+  const eBadai = spawnEnemy(stBima, 'zombie_warga', pBima.x + 35, pBima.y);
+  eBadai.hp = 500;
+  eBadai.maxHp = 500;
+  pBima.slashElement = 'badai';
+  pBima.slashElementLevel = 2;
+  pBima.meleeSwingId = 2;
+  resolveCombat(stBima, 1 / 60);
+  const dmgWithBadai = 500 - eBadai.hp;
+  assert(dmgWithBadai > dmgWithoutElem + 10, `Badai element adds meaningful bonus damage (${dmgWithBadai} vs ${dmgWithoutElem})`);
+
+  // Gasing Ult keeps enemy pulled in and deals strong tick + final burst damage
+  const stGasing = createSurvivalState(0, undefined, 'Bima', 'bima');
+  const pG = stGasing.players[0];
+  const eG = spawnEnemy(stGasing, 'zombie_gendruwo', pG.x + 115, pG.y);
+  eG.hp = 600;
+  eG.maxHp = 600;
+  pG.ultActiveTimer = 0.4;
+  pG.ultTickTimer = 0;
+  pG.ultType = 'gasing';
+  resolveCombat(stGasing, 0.05);
+  assert(eG.vx < 0, 'Gasing Ult active tick pulls/swirls enemy inward instead of knocking away');
+  assert(600 - eG.hp >= 30, `Gasing Ult tick deals noticeably higher damage (${600 - eG.hp})`);
+
+  // 3. Pak RT + Lifesteal ICD prevents infinite healing on multi-target AoE
+  const stRt = createSurvivalState(0, undefined, 'PakRT', 'pak_rt');
+  const pRt = stRt.players[0];
+  pRt.lifestealOnHit = 6; // capped
+  pRt.hp = 30;
+  for (let i = 0; i < 5; i++) {
+    const ez = spawnEnemy(stRt, 'zombie_warga', 520 + (i % 3) * 12, 300 + Math.floor(i / 3) * 12);
+    ez.hp = 400;
+    ez.maxHp = 400;
+  }
+  stRt.projectiles.push({
+    id: 777,
+    ownerId: pRt.id,
+    kind: 'mercon_bomb',
+    x: 520,
+    y: 300,
+    vx: 400,
+    vy: 0,
+    angle: 0,
+    radius: 19,
+    damage: 45,
+    pierceLeft: 1,
+    hitIds: [],
+    life: 0.01,
+    maxLife: 0.95,
+    color: '#f97316',
+  });
+  resolveCombat(stRt, 1 / 60);
+  assert(pRt.hp <= 35, `Lifesteal ICD limits multi-enemy bomb heal per tick (HP stayed ${pRt.hp} <= 35)`);
+  assert(pRt.ult === 16, `Mercon bomb explosion grants capped Ult once per blast (10 direct + 6 blast = ${pRt.ult})`);
+
+  // 4. Gus Dimas Naga Ult spawns flame hazards directly along exact diagonal flight path
+  const stNaga = createSurvivalState(0, undefined, 'Gus', 'gus_dimas');
+  const pGus = stNaga.players[0];
+  pGus.x = 300;
+  pGus.y = 300;
+  pGus.dirX = Math.SQRT1_2;
+  pGus.dirY = Math.SQRT1_2;
+  pGus.ult = pGus.maxUlt;
+  pGus.ultType = 'naga';
+  const nagaInp = createBlankInput();
+  nagaInp.ultPressed = true;
+  updatePlayer(stNaga, pGus, nagaInp, 1 / 60);
+  assert(stNaga.hazards.length === 0, 'Naga Ult does not pre-spawn misaligned static flames before dragon moves');
+  for (let f = 0; f < 18; f++) {
+    resolveCombat(stNaga, 1 / 60);
+  }
+  const nagaFlames = stNaga.hazards.filter((h) => h.kind === 'naga_flame');
+  assert(nagaFlames.length >= 2, `Naga flight spawned dynamic trail flames (${nagaFlames.length})`);
+  const aligned = nagaFlames.every((h) => Math.abs((h.x - pGus.x) - (h.y - pGus.y)) < 6);
+  assert(aligned, 'Naga fire trail aligns cleanly along true 45-degree diagonal dragon path');
+
+  // 5. Bluetooth Mabar signaling token encode/decode & Lobby UI presence
+  const offerTok = encodeBluetoothSignal({ kind: 'offer', room: 'B7X2', sdp: 'v=0\r\no=- 123 2 IN IP4 192.168.44.1\r\n' });
+  const decOffer = decodeBluetoothSignal(offerTok);
+  assert(decOffer?.kind === 'offer' && decOffer.room === 'B7X2' && decOffer.sdp.includes('192.168.44.1'), 'encode/decodeBluetoothSignal round-trips BT1 Offer cleanly');
+  const ansTok = encodeBluetoothSignal({ kind: 'answer', room: 'B7X2', sdp: 'v=0\r\no=- 456 2 IN IP4 192.168.44.2\r\n' });
+  const decAns = decodeBluetoothSignal(ansTok);
+  assert(decAns?.kind === 'answer' && decAns.room === 'B7X2', 'encode/decodeBluetoothSignal round-trips BT2 Answer cleanly');
+  assert(decodeBluetoothSignal('INVALID') === null, 'decodeBluetoothSignal rejects invalid tokens safely');
+
+  const htmlContent = fs.readFileSync(path.resolve('index.html'), 'utf-8');
+  assert(htmlContent.includes('id="conn-mode-bt"') && htmlContent.includes('id="bluetooth-p2p-panel"'), 'Lobby HTML exposes Bluetooth Mabar toggle & panel');
 }
 
 console.log('\n=============================================');

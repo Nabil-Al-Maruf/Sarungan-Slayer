@@ -768,22 +768,23 @@ function drawHazardZone(ctx: CanvasRenderingContext2D, hz: HazardZone): void {
   if (hz.kind === 'fire_crater' || hz.kind === 'naga_flame') {
     const alpha = Math.min(1, hz.flashTimer / 0.5);
     ctx.globalAlpha = alpha;
+    const isNagaFlame = hz.kind === 'naga_flame';
 
-    // Scorched dark crater ground
-    ctx.fillStyle = 'rgba(26, 12, 6, 0.65)';
+    // Scorched dark crater / emerald-gold sacred flame ring ground
+    ctx.fillStyle = isNagaFlame ? 'rgba(6, 78, 59, 0.58)' : 'rgba(26, 12, 6, 0.65)';
     ctx.beginPath();
     ctx.ellipse(0, 0, hz.radius, hz.radius * 0.65, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Outer blazing flame ring
     const flameFlicker = Math.sin(Date.now() * 0.015 + hz.id) * 3;
-    ctx.fillStyle = 'rgba(239, 68, 68, 0.4)';
+    ctx.fillStyle = isNagaFlame ? 'rgba(16, 185, 129, 0.42)' : 'rgba(239, 68, 68, 0.4)';
     ctx.beginPath();
     ctx.ellipse(0, 0, hz.radius + flameFlicker, (hz.radius + flameFlicker) * 0.65, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Inner fiery core
-    ctx.fillStyle = 'rgba(249, 115, 22, 0.6)';
+    ctx.fillStyle = isNagaFlame ? 'rgba(239, 68, 68, 0.58)' : 'rgba(249, 115, 22, 0.6)';
     ctx.beginPath();
     ctx.ellipse(0, 0, hz.radius * 0.65, hz.radius * 0.42, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -1364,7 +1365,7 @@ function drawProjectile(ctx: CanvasRenderingContext2D, proj: ProjectileState): v
   ctx.restore();
 
   ctx.save();
-  ctx.translate(proj.x, proj.y - 18);
+  ctx.translate(proj.x, proj.kind === 'naga' ? proj.y - 10 : proj.y - 18);
   ctx.rotate(proj.angle);
 
   if (proj.kind === 'mercon') {

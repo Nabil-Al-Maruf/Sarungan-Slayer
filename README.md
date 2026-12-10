@@ -4,7 +4,7 @@
 > *Zero Install • HTML5 Canvas 2D Engine (60 FPS) • Cross-Platform (Mobile, PC, Tablet, Smart TV) • Local Node.js + Socket.IO LAN Server & PeerJS P2P.*
 
 [![GitHub Pages](https://img.shields.io/badge/PLAY%20ONLINE-GitHub%20Pages-24292e?style=for-the-badge&logo=github)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
-[![Version](https://img.shields.io/badge/version-2.2.2%20Warung%20Fix%20%26%20Brawl%20Hitstop-orange?style=for-the-badge)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
+[![Version](https://img.shields.io/badge/version-2.3.0%20Freeze%20%26%20Bluetooth%20Mabar-orange?style=for-the-badge)](https://nabil-al-maruf.github.io/Sarungan-Slayer/)
 [![Tech Stack](https://img.shields.io/badge/tech-Node.js%20%7C%20Socket.IO%20%7C%20TypeScript%20%7C%20Canvas2D-blue?style=for-the-badge)](https://github.com/Nabil-Al-Maruf/Sarungan-Slayer)
 
 ---
@@ -80,10 +80,11 @@ Setiap mode memiliki **BGM (musik latar) tersendiri**: **Menu Utama** (`menu_the
 
 ---
 
-## 👥 Mode Mabar Local (Socket.IO LAN & PeerJS P2P)
+## 👥 Mode Mabar Local (Wi-Fi LAN, Bluetooth & PeerJS P2P)
 
 1. **Mode 1 — Keroyokan Layar Dewe (Layar Masing-Masing):** Setiap HP/Laptop melihat arena penuh 60 FPS tersinkronisasi penuh (map, zombie, slash elemen, peti/Kendi Emas, hazard, hingga cut-in Resonansi Gabungan).
 2. **Mode 2 — 1 Monitor (Laptop/TV) + HP Jadi Stick Controller:** 1 layar besar jadi Monitor utama, HP teman jadi Gamepad konsol 360° lengkap dengan tombol Warung, Elemen, dan Haptic Rumble.
+3. **Mode Mabar Bluetooth (0 Kuota, Tanpa Wi-Fi):** Pilih tab **🔵 BLUETOOTH (0 KUOTA)** di lobi untuk main lewat **Bluetooth Tethering / PAN**, **Direct Offline P2P** (tukar kode `BT1`/`BT2`), atau **Bluetooth Controller / Gamepad**!
 
 ---
 
@@ -128,6 +129,7 @@ Buka `http://localhost:3000` di Laptop, dan buka alamat IP LAN (misal `http://19
 
 ## 📝 Riwayat Versi Terbaru
 
+- **v2.3.0:** Memperjelas **Efek Beku Es** (balok es kristal bening + duri es + `BEKU!`) & **Stun Petir/Pusing** pada zombie maupun petarung Brawl; **Buff Cak Bima** (damage dasar, elemen *Badai*, Pecut Kilat, serta pusaran tarik & ledakan akhir *Badai Gasing*); **Penyeimbangan Pak RT & Sedot Darah** (cooldown internal `0.65s` & batas stack lifesteal serta perbaikan double-hit/ult *Mercon Banting*); **Sinkronisasi jalur api Naga Barong Gus Dimas** tepat di sepanjang lintasan naga; serta **Mode Mabar Bluetooth (0 Kuota)** (Bluetooth PAN, Direct Offline P2P, & Gamepad Bluetooth).
 - **v2.2.2:** Perbaikan sistem pembelian **Warung Warkop (Survival)**: menjaga progres level elemen saat gonta-ganti dengan tombol `Q`, mencegah pemborosan *Es Teh Jumbo* / *Kopi Pekat* saat bar penuh atau sedang tumbang, menyinkronkan *Tiket Revive*, level barikade Lv.1–4, dan Barikade Bawah Wave 31+ ke klien Mabar & Stick Controller secara instan, serta pengaman *double-click* transaksi Mabar.
 - **v2.2.1:** Menambahkan sistem **Hitstop ala Super Smash Bros di Mode Brawl** (jeda beku bertingkat untuk Jab, Up-Launcher, Finisher/Lethal Spark, Meteor Spike, Proyektil, Ultimate, Kendi Emas, & Ring-Out KO) lengkap dengan efek visual *Hitlag Shiver* + cincin kejut tumbukan dan sinkronisasi Mabar.
 - **v2.2.0:** Overhaul **Texture HD Prosedural & Pencahayaan** (`textures.ts` + `backgrounds.ts` + `characterRig.ts` + `renderer.ts`): rumput tropis mulus tanpa kotak catur, paving blok bata kampung, aspal berbintik halus, genteng tanah liat *wuwungan*, kolam teratai berbatu kali, *Pos Warkop* anyaman *gedek* + lampu hangat, gerobak beroda kayu, barikade Lv.1–4 bertekstur, *cel-shading* karakter & peti berpaku, plus cahaya atmosfer & kunang-kunang lembut di 60 FPS!

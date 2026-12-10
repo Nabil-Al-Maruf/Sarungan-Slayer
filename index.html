@@ -525,7 +525,7 @@
                   </div>
                   <div class="credit-row">
                     <span class="credit-role">VERSI RILIS</span>
-                    <strong>v2.2.2 — Warung Purchase Fix &amp; Brawl Hitstop Edition</strong>
+                    <strong>v2.3.0 — Crystal Freeze/Stun, Bima Buff, Pak RT Balance &amp; Bluetooth Mabar</strong>
                   </div>
                 </div>
               </div>
@@ -544,6 +544,17 @@
               </div>
 
               <div class="subpanel-body">
+                <div class="changelog-entry">
+                  <div class="changelog-head">
+                    <span class="version-badge">v2.3.0</span>
+                    <strong>Efek Beku/Stun Kristal, Buff Cak Bima, Nerf Pak RT Sedot Darah, Naga Lurus &amp; Mabar Bluetooth!</strong>
+                  </div>
+                  <ul class="changelog-list">
+                    <li><b>Visual Beku Es &amp; Stun Jelas:</b> Musuh atau petarung yang terkena <i>Es Gletser / Hantam Gletser</i> kini terbungkus <b>balok es kristal bening</b> + duri es + keping salju &amp; label <code>BEKU!</code>; stun <i>Petir</i> menampilkan sambaran kilat &amp; getar listrik; stun biasa menampilkan bintang pusing.</li>
+                    <li><b>Buff Cak Bima &amp; Penyeimbangan Pak RT:</b> Damage dasar, kombo elemen <i>Badai</i>, Pecut Kilat, dan pusaran Ulti <i>Badai Gasing</i> (menyedot ke dalam + ledakan akhir 135 DMG) diperkuat; sementara buff <i>Sedot Darah Kalimas</i> kini memiliki batas &amp; jeda internal <code>0.65d</code> serta perbaikan bug double-hit/infinite ult <i>Mercon Banting</i> Pak RT.</li>
+                    <li><b>Jejak Api Naga Gus Dimas Akurat &amp; Mode Mabar Bluetooth:</b> Jejak api sakti kini muncul mengikuti jalur terbang Naga secara presisi, plus hadir mode <b>🔵 Mabar Bluetooth (0 Kuota)</b> via Bluetooth Tethering PAN, Direct Offline P2P (Offer/Answer), dan dukungan Gamepad Bluetooth!</li>
+                  </ul>
+                </div>
                 <div class="changelog-entry">
                   <div class="changelog-head">
                     <span class="version-badge">v2.2.2</span>
@@ -895,7 +906,7 @@
 
             <div class="title-bottom-credit scenic-footer-credit" id="menu-footer-credit">
               <span>© 2026 Nabil Al-Ma'ruf • Arek Sarungan Slayer</span>
-              <span>v2.2.2</span>
+              <span>v2.3.0</span>
             </div>
           </div>
 
@@ -904,7 +915,7 @@
             <button id="btn-open-heroes" class="dock-icon-btn dock-purple" title="Ensiklopedia 6 Hero &amp; Jurus Ulti">
               <span class="dock-emoji">🥋</span>
             </button>
-            <button id="btn-open-changelog" class="dock-icon-btn dock-red" title="Info Update v2.2.2">
+            <button id="btn-open-changelog" class="dock-icon-btn dock-red" title="Info Update v2.3.0">
               <span class="dock-emoji">📰</span>
             </button>
             <button id="btn-quick-survival" class="dock-icon-btn dock-gold" title="Survival Solo & Rekor Wave">
@@ -958,6 +969,19 @@
               </div>
             </div>
 
+            <!-- Jalur Koneksi Mabar: Wi-Fi/Hotspot vs Bluetooth (0 Kuota) -->
+            <div class="mabar-mode-selector-wrap">
+              <span class="mabar-selector-label">PILIH JALUR KONEKSI MABAR:</span>
+              <div class="setting-seg local-style-seg" id="conn-mode-group">
+                <button id="conn-mode-wifi" class="seg-btn active" title="Mabar lewat Wi-Fi, Hotspot HP, utawa Internet">
+                  📶 WI-FI / HOTSPOT
+                </button>
+                <button id="conn-mode-bt" class="seg-btn" title="Mabar Bluetooth Tethering utawa Bluetooth P2P 0 Kuota">
+                  🔵 BLUETOOTH (0 KUOTA)
+                </button>
+              </div>
+            </div>
+
             <!-- Petunjuk Singkat Koneksi -->
             <div class="hotspot-guide-box" id="hotspot-guide">
               <strong id="hotspot-guide-title">📱 Cara Mabar Keroyokan Layar Dewe (Co-op Local):</strong>
@@ -966,6 +990,31 @@
                 <li id="hotspot-guide-step2">Siji arek klik <b>BUAT ROOM CO-OP</b>, duduhno kode room / QR nang konco.</li>
                 <li id="hotspot-guide-step3">Konco ketik kode room terus pencet <b>GABUNG ROOM</b>!</li>
               </ol>
+            </div>
+
+            <!-- Panel Khusus Bluetooth Mabar (Direct P2P / Bluetooth Tethering) -->
+            <div id="bluetooth-p2p-panel" class="bt-p2p-panel hidden">
+              <div class="bt-p2p-header">
+                <strong>🔵 MODE MABAR BLUETOOTH (TANPA WI-FI &amp; 0 KUOTA)</strong>
+                <span id="bt-lan-hint" class="bt-lan-hint">Cek jalur Bluetooth PAN / Direct P2P...</span>
+              </div>
+              <div class="bt-p2p-grid">
+                <div class="bt-p2p-col">
+                  <span class="bt-col-title">👑 HOST BLUETOOTH (Direct P2P)</span>
+                  <button id="btn-bt-create-offer" class="mabar-btn mini-btn">🔵 BUAT KODE OFFER BLUETOOTH</button>
+                  <textarea id="bt-host-offer-out" class="bt-token-box" rows="2" readonly placeholder="Kode Offer (BT1:...) muncul nang kene"></textarea>
+                  <button id="btn-bt-copy-offer" class="ghost-btn mini-btn">📋 SALIN OFFER KE KONCO</button>
+                  <textarea id="bt-host-answer-in" class="bt-token-box" rows="2" placeholder="Tempel Kode Balasan (BT2:...) soko konco"></textarea>
+                  <button id="btn-bt-complete-answer" class="secondary-btn mini-btn">✅ SAMBUNGKAN TEMAN ➔</button>
+                </div>
+                <div class="bt-p2p-col">
+                  <span class="bt-col-title">🤝 KONCO GABUNG VIA BLUETOOTH</span>
+                  <textarea id="bt-client-offer-in" class="bt-token-box" rows="2" placeholder="Tempel Kode Offer (BT1:...) soko Host"></textarea>
+                  <button id="btn-bt-accept-offer" class="secondary-btn mini-btn">🔵 BUAT KODE BALASAN</button>
+                  <textarea id="bt-client-answer-out" class="bt-token-box" rows="2" readonly placeholder="Kode Balasan (BT2:...) muncul nang kene"></textarea>
+                  <button id="btn-bt-copy-answer" class="ghost-btn mini-btn">📋 SALIN BALASAN KE HOST</button>
+                </div>
+              </div>
             </div>
 
             <!-- Profile Bar (Nama Arek) -->

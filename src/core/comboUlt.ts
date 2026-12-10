@@ -412,6 +412,7 @@ function applyComboUltImpact(state: GameState, cu: ComboUltState): void {
     // Combined elemental crowd-control effects from all participants!
     if (elements.has('es') || elements.has('petir') || tier >= 4) {
       e.stunTimer = Math.max(e.stunTimer, 1.8 + tier * 0.35);
+      e.stunKind = elements.has('es') ? 'freeze' : elements.has('petir') ? 'electric' : 'normal';
     }
     if (elements.has('daun') || tier >= 5) {
       e.vz = Math.max(e.vz, 280 + tier * 35);

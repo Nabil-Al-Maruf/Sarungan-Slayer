@@ -59,6 +59,8 @@ export interface PlayerCompactRow {
   meleeTimer?: number;
   dashTimer?: number;
   hitFlashTimer?: number;
+  stunKind?: 'normal' | 'electric' | 'freeze';
+  stunVisualTimer?: number;
 }
 
 export interface EnemyCompactRow {
@@ -200,6 +202,8 @@ export function packGameSnapshot(state: GameState, seq: number): CompactGameSnap
     meleeTimer: p.meleeTimer > 0 ? Math.round(p.meleeTimer * 100) / 100 : 0,
     dashTimer: p.dashTimer > 0 ? Math.round(p.dashTimer * 100) / 100 : 0,
     hitFlashTimer: p.hitFlashTimer > 0 ? Math.round(p.hitFlashTimer * 100) / 100 : 0,
+    stunKind: p.stunVisualTimer && p.stunVisualTimer > 0 ? p.stunKind : undefined,
+    stunVisualTimer: p.stunVisualTimer && p.stunVisualTimer > 0 ? Math.round(p.stunVisualTimer * 100) / 100 : 0,
   }));
 
   const enemies: EnemyCompactRow[] = state.enemies.map((e) => ({
@@ -213,7 +217,7 @@ export function packGameSnapshot(state: GameState, seq: number): CompactGameSnap
     dirX: e.dirX,
     aiState: e.aiState,
     hitFlash: e.hitFlashTimer > 0 ? 1 : 0,
-    stun: e.stunTimer > 0 ? 1 : 0,
+    stun: e.stunTimer > 0 ? (e.stunKind === 'freeze' ? 3 : e.stunKind === 'electric' ? 2 : 1) : 0,
   }));
 
   const projectiles = state.projectiles.map((pr) => ({

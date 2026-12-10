@@ -109,6 +109,11 @@ export function updatePlayer(
 
   if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
   if (player.hitFlashTimer > 0) player.hitFlashTimer = Math.max(0, player.hitFlashTimer - dt);
+  if ((player.lifestealCooldown ?? 0) > 0) player.lifestealCooldown = Math.max(0, (player.lifestealCooldown ?? 0) - dt);
+  if ((player.stunVisualTimer ?? 0) > 0) {
+    player.stunVisualTimer = Math.max(0, (player.stunVisualTimer ?? 0) - dt);
+    if (player.stunVisualTimer === 0) player.stunKind = undefined;
+  }
   if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
   if (player.meleeTimer > 0) player.meleeTimer = Math.max(0, player.meleeTimer - dt);
   if (player.meleeCooldown > 0) player.meleeCooldown = Math.max(0, player.meleeCooldown - dt);
@@ -185,6 +190,7 @@ export function updatePlayer(
         e.hp = Math.max(0, e.hp - dmg);
         e.hitFlashTimer = 0.3;
         e.stunTimer = Math.max(e.stunTimer, 1.8); // Balanced 1.8s Electric Stun
+        e.stunKind = 'electric';
         e.vz = 150;
 
         state.floatingTexts.push({
@@ -225,6 +231,7 @@ export function updatePlayer(
           chainTarget.hp = Math.max(0, chainTarget.hp - chainDmg);
           chainTarget.hitFlashTimer = 0.25;
           chainTarget.stunTimer = Math.max(chainTarget.stunTimer, 1.6);
+          chainTarget.stunKind = 'electric';
           // Sparks connecting the two enemies
           for (let s = 0; s < 5; s++) {
             const ratio = s / 5;
@@ -298,7 +305,7 @@ export function updatePlayer(
           vy: Math.sin(ang) * (PROJ_SPEED * 1.35),
           angle: ang,
           radius: 24,
-          damage: Math.round(180 * player.dmgMult),
+          damage: Math.round(145 * player.dmgMult),
           pierceLeft: 1, // Explodes on hit or end of life
           hitIds: [],
           life: 0.65,
@@ -350,10 +357,11 @@ export function updatePlayer(
         ownerId: player.id,
         kind: 'naga',
         x: player.x + Math.cos(nagaAngle) * 36,
-        y: player.y + Math.sin(nagaAngle) * 26,
+        y: player.y + Math.sin(nagaAngle) * 36,
         vx: Math.cos(nagaAngle) * (PROJ_SPEED * 1.05),
         vy: Math.sin(nagaAngle) * (PROJ_SPEED * 1.05),
         angle: nagaAngle,
+        trailTimer: 0.01,
         radius: 52,
         damage: Math.round(190 * player.dmgMult),
         pierceLeft: 999,
@@ -362,23 +370,6 @@ export function updatePlayer(
         maxLife: 1.2,
         color: '#10b981',
       });
-
-      // Ground Sacred Flame path
-      for (let s = 1; s <= 3; s++) {
-        state.hazards.push({
-          id: state.nextEntityId++,
-          kind: 'naga_flame',
-          ownerId: player.id,
-          x: player.x + Math.cos(nagaAngle) * (s * 80),
-          y: player.y + Math.sin(nagaAngle) * (s * 55),
-          radius: 48,
-          delay: 0,
-          maxDelay: 0,
-          damage: Math.round(45 * player.dmgMult),
-          detonated: true,
-          flashTimer: 2.8,
-        });
-      }
     } else if (uType === 'gempa') {
       // Bang Bambang: Hantam Gletser Es (Glacier Slam Ring + Deep Freeze Stun & Armor Shatter)
       player.ultActiveTimer = 0.65;
@@ -416,7 +407,8 @@ export function updatePlayer(
           const dmg = Math.round(base * (isArmored ? 1.5 : 1.0) * player.dmgMult);
           e.hp = Math.max(0, e.hp - dmg);
           e.hitFlashTimer = 0.32;
-          e.stunTimer = Math.max(e.stunTimer, 1.8);
+          e.stunTimer = Math.max(e.stunTimer, 2.0);
+          e.stunKind = 'freeze';
           const ang = Math.atan2(e.y - player.y, e.x - player.x);
           e.vx += Math.cos(ang) * 440;
           e.vy += Math.sin(ang) * 320;
@@ -870,7 +862,7 @@ export function updatePlayer(
         vy: player.dirY * (PROJ_SPEED + 60),
         angle,
         radius: PROJ_RADIUS + 5,
-        damage: Math.round(baseDmg * 1.15),
+        damage: Math.round(baseDmg * 1.25),
         pierceLeft: PROJ_MAX_PIERCE + 1,
         hitIds: [],
         life: PROJ_LIFETIME,
@@ -887,7 +879,7 @@ export function updatePlayer(
         vy: player.dirY * (PROJ_SPEED - 50),
         angle,
         radius: 16,
-        damage: Math.round(baseDmg * 0.55),
+        damage: Math.round(baseDmg * 0.7),
         pierceLeft: PROJ_MAX_PIERCE,
         hitIds: [],
         life: PROJ_LIFETIME * 0.9,
