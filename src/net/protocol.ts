@@ -18,6 +18,7 @@ export type MabarGameMode = 'survival';
 export interface LobbyPlayerInfo {
   id: string;
   name: string;
+  deviceName?: string;
   paletteIndex: number;
   heroId?: HeroId;
   role: MabarRole;
@@ -148,7 +149,7 @@ export interface StickPersonalSnapshot {
 }
 
 export type NetMessage =
-  | { t: 'join'; name: string; pal: number; role: MabarRole; heroId?: HeroId }
+  | { t: 'join'; name: string; pal: number; role: MabarRole; heroId?: HeroId; deviceName?: string }
   | { t: 'welcome'; playerId: string; isHost: boolean; hostRole: MabarRole }
   | { t: 'lobby_update'; roomCode: string; players: LobbyPlayerInfo[]; mode?: MabarGameMode }
   | { t: 'set_mode'; mode: MabarGameMode }

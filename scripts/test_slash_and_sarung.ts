@@ -26,7 +26,7 @@ import {
   stepComboUlt,
 } from '../src/core/comboUlt';
 import { packGameSnapshot } from '../src/net/protocol';
-import { decodeBluetoothSignal, encodeBluetoothSignal } from '../src/net/localPeer';
+import { decodeBluetoothSignal, encodeBluetoothSignal, normalizeDevicePeerSlug } from '../src/net/localPeer';
 import { drawComboUltArenaFinisher, drawComboUltCutIn } from '../src/render/comboUltCutin';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -1259,6 +1259,37 @@ console.log('\n=== TEST 24: v3.0.0 Major Overhaul (Unique Heroes, Passives, Upgr
       htmlContent.includes('id="bt-room-list"') &&
       htmlContent.includes('id="bt-device-list"'),
     'HTML exposes Buat Room Bluetooth, Cari Device / Room radar list & Scan Device OS controls'
+  );
+
+  // 24H: v3.0.2 Custom Device Name, Peer Slug Normalization & Join-by-Device-Name
+  const protoTs = fs.readFileSync(path.resolve('src/net/protocol.ts'), 'utf-8');
+  assert(
+    normalizeDevicePeerSlug('  HP Bima #1! ') === 'hp-bima-1',
+    `normalizeDevicePeerSlug formats device names cleanly (got "${normalizeDevicePeerSlug('  HP Bima #1! ')}")`
+  );
+  const devTok = encodeBluetoothSignal({
+    kind: 'offer',
+    room: 'BT01',
+    sdp: 'v=0\r\no=- 123 2 IN IP4 127.0.0.1\r\n',
+    device: 'HP Bima',
+  });
+  const decodedDev = decodeBluetoothSignal(devTok);
+  assert(
+    decodedDev?.device === 'HP Bima',
+    `encode/decodeBluetoothSignal preserves device name (got "${decodedDev?.device}")`
+  );
+  assert(
+    serverJs.includes('deviceName') &&
+      protoTs.includes('deviceName?: string') &&
+      peerTs.includes('joinByDeviceName('),
+    'server.js, protocol.ts & localPeer.ts propagate deviceName and joinByDeviceName'
+  );
+  assert(
+    htmlContent.includes('id="input-bt-device-name"') &&
+      htmlContent.includes('id="input-bt-target-device"') &&
+      htmlContent.includes('id="btn-bt-join-device"') &&
+      htmlContent.includes('id="bt-recent-devices"'),
+    'HTML exposes custom Device Name input, Target Device join input & recent devices chips'
   );
 }
 

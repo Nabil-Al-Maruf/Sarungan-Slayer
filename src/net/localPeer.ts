@@ -32,6 +32,15 @@ export interface LocalPeerCallbacks {
 }
 
 const PEER_PREFIX = 'arek-mabar-v2-';
+const BT_DEV_PEER_PREFIX = 'arek-bt-dev-';
+
+export function normalizeDevicePeerSlug(deviceName: string): string {
+  return String(deviceName || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 22);
+}
 
 export interface DiscoveredRoom {
   code: string;
@@ -54,11 +63,16 @@ export interface BluetoothSignalPayload {
   kind: 'offer' | 'answer';
   room: string;
   sdp: string;
+  device?: string;
 }
 
 export function encodeBluetoothSignal(payload: BluetoothSignalPayload): string {
   const prefix = payload.kind === 'offer' ? 'BT1:' : 'BT2:';
-  const json = JSON.stringify({ r: payload.room, s: payload.sdp });
+  const json = JSON.stringify({
+    r: payload.room,
+    s: payload.sdp,
+    ...(payload.device ? { d: payload.device } : {}),
+  });
   const bytes = new TextEncoder().encode(json);
   let bin = '';
   for (let i = 0; i < bytes.length; i++) {
@@ -81,12 +95,13 @@ export function decodeBluetoothSignal(token: string): BluetoothSignalPayload | n
     for (let i = 0; i < bin.length; i++) {
       bytes[i] = bin.charCodeAt(i);
     }
-    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as { r?: string; s?: string };
+    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as { r?: string; s?: string; d?: string };
     if (!parsed || typeof parsed.s !== 'string' || parsed.s.length < 10) return null;
     return {
       kind: isOffer ? 'offer' : 'answer',
       room: typeof parsed.r === 'string' && parsed.r ? parsed.r : 'BT00',
       sdp: parsed.s,
+      device: typeof parsed.d === 'string' && parsed.d ? parsed.d : undefined,
     };
   } catch {
     return null;
@@ -162,6 +177,8 @@ export class LocalPeerManager {
    * Tries LAN Socket.IO first (<2ms latency, no internet needed).
    * Falls back to PeerJS WebRTC if no local Node.js server is detected.
    */
+  public hostDeviceName = '';
+
   public createRoom(
     role: 'coop' | 'monitor',
     playerName: string,
@@ -176,10 +193,11 @@ export class LocalPeerManager {
     this.selectedHeroId = heroId;
     this.localPlayerId = role === 'monitor' ? 'monitor' : 'p1';
     this.roomCode = generateRoomCode();
+    this.hostDeviceName = deviceName.trim().slice(0, 24);
 
     this.callbacks.onStatus(
       connType === 'bluetooth'
-        ? `Membuat room Bluetooth [${this.roomCode}]...`
+        ? `Membuat room Bluetooth (${this.hostDeviceName || this.roomCode})...`
         : `Membuat room local [${this.roomCode}]...`
     );
 
@@ -188,13 +206,67 @@ export class LocalPeerManager {
     const isLocalServer = isLocalLanHost();
 
     if (isHttp && isLocalServer) {
-      this.initSocketIoHost(role, playerName, paletteIndex, heroId, connType, deviceName);
+      this.initSocketIoHost(role, playerName, paletteIndex, heroId, connType, this.hostDeviceName);
     } else {
-      // Fallback or direct PeerJS
-      this.initPeerHost(role, playerName, paletteIndex, heroId);
+      // Fallback or direct PeerJS (supports custom Device Name ID in Bluetooth mode!)
+      this.initPeerHost(role, playerName, paletteIndex, heroId, connType, this.hostDeviceName);
     }
 
     return this.roomCode;
+  }
+
+  public async joinByDeviceName(
+    targetDeviceName: string,
+    role: 'coop' | 'stick',
+    playerName: string,
+    paletteIndex: number,
+    heroId: HeroId = 'bima',
+    myDeviceName = ''
+  ): Promise<{ ok: boolean; message: string }> {
+    const query = targetDeviceName.trim();
+    if (!query) {
+      return { ok: false, message: 'Masukkan nama perangkat Host yang ingin dituju!' };
+    }
+
+    // 1. Check local Node.js PAN / LAN server first
+    const rooms = await this.discoverLocalRooms();
+    const qLower = query.toLowerCase();
+    const match = rooms.find(
+      (r) =>
+        r.deviceName.toLowerCase() === qLower ||
+        r.deviceName.toLowerCase().includes(qLower) ||
+        r.hostName.toLowerCase().includes(qLower) ||
+        r.code.toLowerCase() === qLower
+    );
+    if (match) {
+      this.joinRoom(match.code, role, playerName, paletteIndex, heroId, myDeviceName);
+      return {
+        ok: true,
+        message: `Menghubungkan ke ${match.deviceName || match.hostName} [${match.code}]...`,
+      };
+    }
+
+    // 2. Fallback: connect directly via deterministic PeerJS Device Name Peer ID
+    const slug = normalizeDevicePeerSlug(query);
+    if (slug.length < 2) {
+      return { ok: false, message: 'Nama perangkat minimal 2 huruf/angka!' };
+    }
+    this.disconnect();
+    this.isHost = false;
+    this.roomCode = query.toUpperCase().slice(0, 12);
+    this.localRole = role;
+    this.selectedHeroId = heroId;
+    this.callbacks.onStatus(`Mencari perangkat "${query}"...`);
+    this.connectPeerTarget(
+      BT_DEV_PEER_PREFIX + slug,
+      query,
+      role,
+      playerName,
+      paletteIndex,
+      heroId,
+      myDeviceName
+    );
+    return { ok: true, message: `Mencari perangkat "${query}"...` };
   }
 
   public async discoverLocalRooms(): Promise<DiscoveredRoom[]> {
@@ -282,7 +354,8 @@ export class LocalPeerManager {
     role: 'coop' | 'stick',
     playerName: string,
     paletteIndex: number,
-    heroId: HeroId = 'bima'
+    heroId: HeroId = 'bima',
+    deviceName = ''
   ): void {
     this.disconnect();
     const cleanedCode = roomCode.trim().toUpperCase().slice(0, 4);
@@ -301,9 +374,9 @@ export class LocalPeerManager {
     const isLocalServer = isLocalLanHost();
 
     if (isHttp && isLocalServer) {
-      this.initSocketIoClient(cleanedCode, role, playerName, paletteIndex, heroId);
+      this.initSocketIoClient(cleanedCode, role, playerName, paletteIndex, heroId, deviceName);
     } else {
-      this.initPeerClient(cleanedCode, role, playerName, paletteIndex, heroId);
+      this.initPeerClient(cleanedCode, role, playerName, paletteIndex, heroId, deviceName);
     }
   }
 
@@ -402,7 +475,7 @@ export class LocalPeerManager {
         }
       });
     } catch {
-      this.initPeerHost(role, playerName, paletteIndex, heroId);
+      this.initPeerHost(role, playerName, paletteIndex, heroId, connType, deviceName);
     }
   }
 
@@ -411,7 +484,8 @@ export class LocalPeerManager {
     role: 'coop' | 'stick',
     playerName: string,
     paletteIndex: number,
-    heroId: HeroId
+    heroId: HeroId,
+    deviceName = ''
   ): void {
     try {
       this.socket = io(window.location.origin, {
@@ -435,6 +509,7 @@ export class LocalPeerManager {
           playerName,
           paletteIndex,
           heroId,
+          deviceName,
         });
 
         this.startSocketPingLoop();
@@ -498,11 +573,11 @@ export class LocalPeerManager {
           console.log('[Net] Socket.IO LAN server not responding, falling back to WebRTC PeerJS...');
           this.socket?.disconnect();
           this.socket = null;
-          this.initPeerClient(roomCode, role, playerName, paletteIndex, heroId);
+          this.initPeerClient(roomCode, role, playerName, paletteIndex, heroId, deviceName);
         }
       });
     } catch {
-      this.initPeerClient(roomCode, role, playerName, paletteIndex, heroId);
+      this.initPeerClient(roomCode, role, playerName, paletteIndex, heroId, deviceName);
     }
   }
 
@@ -514,10 +589,15 @@ export class LocalPeerManager {
     role: 'coop' | 'monitor',
     playerName: string,
     paletteIndex: number,
-    heroId: HeroId
+    heroId: HeroId,
+    connType: 'wifi' | 'bluetooth' = 'wifi',
+    deviceName = ''
   ): void {
     this.transport = 'peerjs';
-    const peerId = PEER_PREFIX + this.roomCode;
+    const cleanDev = deviceName.trim().slice(0, 24);
+    const devSlug = connType === 'bluetooth' ? normalizeDevicePeerSlug(cleanDev) : '';
+    const useDeviceId = connType === 'bluetooth' && devSlug.length >= 2;
+    const peerId = useDeviceId ? BT_DEV_PEER_PREFIX + devSlug : PEER_PREFIX + this.roomCode;
     this.peer = new Peer(peerId, { debug: 1 });
 
     this.peer.on('open', () => {
@@ -526,6 +606,7 @@ export class LocalPeerManager {
         {
           id: this.localPlayerId,
           name: role === 'monitor' ? 'LAYAR MONITOR' : playerName,
+          deviceName: cleanDev,
           paletteIndex,
           heroId,
           role,
@@ -533,7 +614,8 @@ export class LocalPeerManager {
           pingMs: 0,
         },
       ];
-      this.callbacks.onStatus(`Room aktif via P2P! Bagikan kode [${this.roomCode}] ke teman.`);
+      const hostHint = useDeviceId && cleanDev ? `Perangkat "${cleanDev}" / Kode [${this.roomCode}]` : `kode [${this.roomCode}]`;
+      this.callbacks.onStatus(`Room aktif via P2P! Teman bisa gabung lewat ${hostHint}.`);
       this.callbacks.onLobbyUpdate(this.roomCode, this.lobbyPlayers, this.localPlayerId, true, this.gameMode);
     });
 
@@ -544,8 +626,12 @@ export class LocalPeerManager {
     this.peer.on('error', (err) => {
       console.warn('[Peer Host Error]', err);
       if (err.type === 'unavailable-id') {
-        this.roomCode = generateRoomCode();
-        this.initPeerHost(role, playerName, paletteIndex, heroId);
+        if (useDeviceId) {
+          this.initPeerHost(role, playerName, paletteIndex, heroId, 'wifi', cleanDev);
+        } else {
+          this.roomCode = generateRoomCode();
+          this.initPeerHost(role, playerName, paletteIndex, heroId, connType, cleanDev);
+        }
       } else {
         this.callbacks.onStatus(`Koneksi error: ${err.message}`, true);
       }
@@ -557,10 +643,30 @@ export class LocalPeerManager {
     role: 'coop' | 'stick',
     playerName: string,
     paletteIndex: number,
-    heroId: HeroId
+    heroId: HeroId,
+    deviceName = ''
+  ): void {
+    this.connectPeerTarget(
+      PEER_PREFIX + roomCode,
+      roomCode,
+      role,
+      playerName,
+      paletteIndex,
+      heroId,
+      deviceName
+    );
+  }
+
+  private connectPeerTarget(
+    targetPeerId: string,
+    displayLabel: string,
+    role: 'coop' | 'stick',
+    playerName: string,
+    paletteIndex: number,
+    heroId: HeroId,
+    deviceName = ''
   ): void {
     this.transport = 'peerjs';
-    const targetPeerId = PEER_PREFIX + roomCode;
     this.peer = new Peer({ debug: 1 });
 
     this.peer.on('open', () => {
@@ -579,6 +685,7 @@ export class LocalPeerManager {
           pal: paletteIndex,
           role,
           heroId,
+          deviceName: deviceName.trim().slice(0, 24),
         } as NetMessage);
 
         this.startPeerPingLoop();
@@ -602,7 +709,10 @@ export class LocalPeerManager {
     this.peer.on('error', (err) => {
       console.warn('[Peer Client Error]', err);
       if (err.type === 'peer-unavailable') {
-        this.callbacks.onStatus(`Room [${roomCode}] tidak ditemukan! Pastikan kode benar & 1 Wi-Fi.`, true);
+        this.callbacks.onStatus(
+          `Perangkat/Room "${displayLabel}" tidak ditemukan! Pastikan Host sudah menekan BUAT ROOM BLUETOOTH.`,
+          true
+        );
       } else {
         this.callbacks.onStatus(`Gagal terhubung: ${err.message}`, true);
       }
@@ -633,11 +743,13 @@ export class LocalPeerManager {
     role: 'coop' | 'monitor',
     playerName: string,
     paletteIndex: number,
-    heroId: HeroId = 'bima'
+    heroId: HeroId = 'bima',
+    deviceName = ''
   ): Promise<string> {
     if (typeof RTCPeerConnection === 'undefined') {
       throw new Error('Browser tidak mendukung WebRTC Direct P2P.');
     }
+    const cleanDev = deviceName.trim().slice(0, 24);
     if (!this.isHost || this.transport !== 'offline-rtc') {
       this.disconnect();
       this.isHost = true;
@@ -646,11 +758,13 @@ export class LocalPeerManager {
       this.selectedHeroId = heroId;
       this.localPlayerId = role === 'monitor' ? 'monitor' : 'p1';
       this.roomCode = generateRoomCode();
+      this.hostDeviceName = cleanDev;
       this.connected = true;
       this.lobbyPlayers = [
         {
           id: this.localPlayerId,
           name: playerName || 'Cak Host',
+          deviceName: cleanDev,
           paletteIndex,
           heroId,
           role,
@@ -658,7 +772,7 @@ export class LocalPeerManager {
           pingMs: 0,
         },
       ];
-      this.callbacks.onStatus(`Room Bluetooth P2P [${this.roomCode}] siap! Kirim kode Offer ke teman.`);
+      this.callbacks.onStatus(`Room Bluetooth P2P (${cleanDev || this.roomCode}) siap! Kirim kode Offer ke teman.`);
       this.callbacks.onLobbyUpdate(this.roomCode, this.lobbyPlayers, this.localPlayerId, true, this.gameMode);
     }
 
@@ -688,7 +802,7 @@ export class LocalPeerManager {
     await pc.setLocalDescription(offer);
     await this.waitIceGathering(pc, 1600);
     const sdp = pc.localDescription?.sdp || offer.sdp || '';
-    return encodeBluetoothSignal({ kind: 'offer', room: this.roomCode, sdp });
+    return encodeBluetoothSignal({ kind: 'offer', room: this.roomCode, sdp, device: cleanDev || this.hostDeviceName || undefined });
   }
 
   public async completeBluetoothAnswer(answerToken: string): Promise<void> {
@@ -714,7 +828,8 @@ export class LocalPeerManager {
     role: 'coop' | 'stick',
     playerName: string,
     paletteIndex: number,
-    heroId: HeroId = 'bima'
+    heroId: HeroId = 'bima',
+    deviceName = ''
   ): Promise<string> {
     if (typeof RTCPeerConnection === 'undefined') {
       throw new Error('Browser tidak mendukung WebRTC Direct P2P.');
@@ -724,10 +839,12 @@ export class LocalPeerManager {
       throw new Error('Kode Offer Bluetooth (BT1:...) tidak valid!');
     }
 
+    const cleanDev = deviceName.trim().slice(0, 24);
     this.disconnect();
     this.isHost = false;
     this.transport = 'offline-rtc';
     this.roomCode = decoded.room;
+    this.hostDeviceName = decoded.device || '';
     this.localRole = role;
     this.selectedHeroId = heroId;
 
@@ -740,13 +857,15 @@ export class LocalPeerManager {
       this.hostRtc.dc = dc;
       dc.onopen = () => {
         this.connected = true;
-        this.callbacks.onStatus(`Tersambung via Bluetooth P2P ke [${this.roomCode}]!`);
+        const targetLabel = this.hostDeviceName || this.roomCode;
+        this.callbacks.onStatus(`Tersambung via Bluetooth P2P ke ${targetLabel}!`);
         this.sendToHost({
           t: 'join',
           name: playerName,
           pal: paletteIndex,
           role,
           heroId,
+          deviceName: cleanDev,
         });
         this.startPeerPingLoop();
       };
@@ -768,7 +887,7 @@ export class LocalPeerManager {
     await this.waitIceGathering(pc, 1600);
     const sdp = pc.localDescription?.sdp || answer.sdp || '';
     this.callbacks.onStatus('Kode Balasan siap! Kirim ke Host agar channel terbuka.');
-    return encodeBluetoothSignal({ kind: 'answer', room: this.roomCode, sdp });
+    return encodeBluetoothSignal({ kind: 'answer', room: this.roomCode, sdp, device: cleanDev || undefined });
   }
 
   private attachHostRtcChannel(
@@ -841,6 +960,7 @@ export class LocalPeerManager {
       const newPlayer: LobbyPlayerInfo = {
         id: nextId,
         name: msg.name || `Arek ${nextId.toUpperCase()}`,
+        deviceName: String(msg.deviceName || '').trim().slice(0, 24),
         paletteIndex: msg.pal,
         heroId: assignedHero,
         role: msg.role,

@@ -35,7 +35,8 @@ app.get('/api/lan-info', (_req, res) => {
   res.json({ wifiIps, bluetoothIps, port: PORT });
 });
 
-app.get('/api/rooms', (_req, res) => {
+app.get('/api/rooms', (req, res) => {
+  const q = String(req.query?.q || '').trim().toLowerCase();
   const list = Array.from(rooms.values())
     .map((room) => {
       const fighters = Array.from(room.players.values()).filter((p) => p.role !== 'monitor');
@@ -48,6 +49,14 @@ app.get('/api/rooms', (_req, res) => {
         playerCount: fighters.length,
         maxPlayers: 5,
       };
+    })
+    .filter((r) => {
+      if (!q) return true;
+      return (
+        r.deviceName.toLowerCase().includes(q) ||
+        r.hostName.toLowerCase().includes(q) ||
+        r.code.toLowerCase().includes(q)
+      );
     })
     .sort((a, b) => {
       if (a.connType !== b.connType) return a.connType === 'bluetooth' ? -1 : 1;
@@ -108,6 +117,7 @@ function getLobbyPlayersList(room) {
   return Array.from(room.players.values()).map((p) => ({
     id: p.id,
     name: p.name,
+    deviceName: p.deviceName || '',
     paletteIndex: p.paletteIndex,
     heroId: p.heroId,
     role: p.role,
@@ -137,13 +147,14 @@ io.on('connection', (socket) => {
       }
     }
 
+    const cleanDevName = String(deviceName || '').trim().slice(0, 24);
     const hostPlayerId = role === 'monitor' ? 'monitor' : 'p1';
     const room = {
       code: roomCode,
       hostSocketId: socket.id,
       hostRole: role,
       hostName: role === 'monitor' ? 'LAYAR MONITOR' : playerName,
-      deviceName: String(deviceName || '').trim().slice(0, 28),
+      deviceName: cleanDevName,
       connType: connType === 'bluetooth' ? 'bluetooth' : 'wifi',
       mode: 'survival',
       players: new Map(),
@@ -152,6 +163,7 @@ io.on('connection', (socket) => {
     const hostPlayer = {
       id: hostPlayerId,
       name: role === 'monitor' ? 'LAYAR MONITOR' : playerName,
+      deviceName: cleanDevName,
       paletteIndex,
       heroId,
       role,
@@ -182,7 +194,14 @@ io.on('connection', (socket) => {
 
   // 2. Join Room (Client)
   socket.on('join_room', (data) => {
-    const { roomCode: rawCode, role = 'coop', playerName = 'Arek Mabar', paletteIndex = 1, heroId = 'bima' } = data || {};
+    const {
+      roomCode: rawCode,
+      role = 'coop',
+      playerName = 'Arek Mabar',
+      paletteIndex = 1,
+      heroId = 'bima',
+      deviceName = '',
+    } = data || {};
     const roomCode = (rawCode || '').trim().toUpperCase().slice(0, 4);
     const room = rooms.get(roomCode);
 
@@ -226,6 +245,7 @@ io.on('connection', (socket) => {
     const newPlayer = {
       id: nextId,
       name: playerName || `Arek ${nextId.toUpperCase()}`,
+      deviceName: String(deviceName || '').trim().slice(0, 24),
       paletteIndex,
       heroId: assignedHero,
       role,
